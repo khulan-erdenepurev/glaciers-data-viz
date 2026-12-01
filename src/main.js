@@ -11,6 +11,7 @@ import { mountWaterStory } from './water-story.js';
 
 import './atlas.css';
 import './geographic-explorer.css';
+import './editorial.css';
 
 document.documentElement.style.setProperty('--ice-cube', iceFaces[4]);
 document.documentElement.style.setProperty('--water-cube', waterFaces[4]);
@@ -21,11 +22,11 @@ try {
   const [observations, cities, arenaRecords] = await Promise.all([loadGlaciers(), loadCities(), loadGlaciers(arenaGlaciers)]);
   status.textContent = `Loaded ${observations.length} observations for ${glaciers.length} glaciers and water records for ${cities.length} Swiss municipalities.`;
   const orbit = createOrbit();
-  const updateStory = mountWaterStory(cities, observations, orbit);
+  const story = mountWaterStory(cities, observations, orbit);
   mountGlacierArena(document.querySelector('#arena'), arenaRecords);
-  mountGeographicExplorer(document.querySelector('#glacier-map'), observations);
+  const updateMap = mountGeographicExplorer(document.querySelector('#glacier-map'), observations, story);
   status.classList.add('visually-hidden');
-  mountAtlasNavigation(updateStory);
+  mountAtlasNavigation(story, updateMap);
 } catch (error) {
   status.textContent = `Data could not be loaded. ${error.message}`;
 }

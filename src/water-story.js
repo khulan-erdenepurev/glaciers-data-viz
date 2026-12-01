@@ -1,3 +1,4 @@
+import { revealBetween } from './narrative-handoff.js';
 import { bindOrbit } from './orbit.js';
 import { mountGlacierExplorer } from './glacier-explorer.js';
 import { cityConsumption } from './swiss-water.js';
@@ -7,7 +8,13 @@ import { createCubeScene } from './cube-scene.js';
 import { comparisonScale, glacierLoss, lossRatio } from './comparison.js';
 import { glaciers, litresToCubicMetres, waterUseLitres } from './data.js';
 
-const titles = ['Individual water consumption', 'Apartment water consumption', 'City water consumption', 'City versus annual glacier net loss', 'Seasonal glacier explorer'];
+const chapters = [
+  { title: 'How much water does one person use?', lead: 'See how one Zürich resident’s water use adds up over time.', label: 'Water used' },
+  { title: 'When a building shares the tap', lead: 'Add ten residents with every floor and watch water use accumulate.', label: 'Apartment water use' },
+  { title: 'Water for an entire city', lead: 'Apply the same water-use rate across the municipality of Zürich.', label: 'Zürich water use' },
+  { title: 'City water use. Glacier loss.', lead: 'Compare a municipality’s consumption with a glacier’s annual net loss on the same scale.', label: 'Municipal water use' },
+  { title: 'Seasonal glacier balances', lead: 'Follow winter accumulation and summer loss through the observed years.' },
+];
 const individualScale = cubeScale(individualUnit);
 const cityScaleNote = 'City cube units stay fixed across periods for the same city. Changing cities can change the unit.';
 const residentCounts = [40, 50, 60, 70, 80];
@@ -53,6 +60,9 @@ export function mountWaterStory(cities, observations, orbit) {
   let city = zurich;
   let scene;
   let transition;
+  let captionAnimation;
+  let seasonalSelection;
+  document.addEventListener('atlaschartselection', event => { seasonalSelection = event.detail; }, { signal });
 
   const selectedConsumption = (municipality = city) => cityConsumption(municipality, sharedDays === 30 ? 'monthly' : 'annual');
   const annualVolumes = cityOptions.map(item => cityConsumption(item, 'annual').volumeM3).filter(Number.isFinite);
@@ -158,7 +168,11 @@ export function mountWaterStory(cities, observations, orbit) {
     if (label.textContent !== note) label.textContent = note;
   }
 
-  function update() {
+  function update(animateReading = false) {
+    if (animateReading && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      captionAnimation?.cancel();
+      captionAnimation = get('story-controls').animate([{ opacity: 0.62 }, { opacity: 1 }], 220);
+    }
     const days = chapter === 0 ? personDays : sharedDays;
     const municipality = chapter >= 2;
     const displayedCity = chapter === 2 ? zurich : city;
@@ -179,23 +193,11 @@ export function mountWaterStory(cities, observations, orbit) {
     }
 
     const state = chapter === 3 ? comparisonState() : null;
-    get('comparison-labels').hidden = false;
-    get('individual-consumption-label').hidden = chapter !== 0 && chapter !== 2;
-    get('individual-consumption-label').textContent = chapter === 2 ? 'Zürich · consumption' : 'One Zürich resident · consumption';
-    const subjectHeading = get('comparison-city-heading');
-    subjectHeading.hidden = chapter === 0 || chapter === 2;
-    subjectHeading.title = chapter === 1
-      ? 'Scroll sideways or click to change residents'
-      : 'Scroll sideways or click to change city';
-    get('comparison-city-label').textContent = chapter === 1
-      ? `${residents} residents · apartment consumption`
-      : `${cityName(city)} · consumption`;
-    get('comparison-period-label').textContent = period.selectedOptions[0].textContent;
-    get('comparison-glacier-heading').hidden = chapter !== 3;
-    get('comparison-values').hidden = chapter !== 3;
-    glacierControls.hidden = chapter !== 3;
+    get('comparison-reading').hidden = !state;
+    get('comparison-values').hidden = !state;
+    get('water-reading-label').textContent = chapter === 3 ? cityName(city) + ' water use' : chapters[chapter].label;
     if (state) {
-      get('comparison-glacier-label').textContent = `${glacier.name} · net loss`;
+      get('glacier-value').textContent = state.loss === null ? 'Unavailable' : format.format(state.loss) + ' m³';
       const ratio = lossRatio(state.loss, state.cityVolume);
       const glacierCubes = quantifyVolume(state.loss ?? 0, state.scale.volumePerCube, state.scale.limit);
       get('comparison-values').textContent = `${glacier.name}: ${state.loss === null ? 'missing observation' : format.format(state.loss) + ' m³ annual net water-equivalent loss'} · hydrological year 2024/25 (ending 2025). ${ratio === null ? 'No loss ratio available.' : 'Glacier loss / city consumption = ' + ratio.toFixed(6) + '×.'} Glacier: ${glacierCubes.count} cubes, ${format.format(glacierCubes.remainder)} m³ remainder. Net loss is neither remaining ice nor measured meltwater runoff.`;
@@ -203,16 +205,14 @@ export function mountWaterStory(cities, observations, orbit) {
     const scale = chapterVolume(chapter);
     const { volume, volumePerCube, count: cubes, represented, remainder } = scale;
     const periodName = period.selectedOptions[0].textContent.toLowerCase();
-    const basis = !water ? `per ${periodName}`
-      : water.period === 'annual' ? `in ${water.year} (${water.kind})`
-      : water.kind === 'reported' ? `in ${water.end ?? water.start} (observed month)`
-      : `per month (${water.year} annual total ÷ 12, estimated average)`;
-    get('cube-values').textContent = volume === null
-      ? 'Municipality water volume unavailable'
-      : `${format.format(volume)} m³ ${basis}`;
-    get('cube-unit').textContent = volume === null && !state ? ''
-      : `1 cube = ${format.format(volumePerCube)} m³` + (volume === null ? '' :
-        ` · ${cubes} ${cubes === 1 ? 'cube' : 'cubes'} (${format.format(represented)} m³ shown) · ${format.format(remainder)} m³ remainder`);
+    const basis = !water ? `Per ${periodName}`
+      : water.period === 'annual' ? `${water.year} · ${water.kind}`
+        : water.kind === 'reported' ? `${water.end ?? water.start} · Observed month`
+          : `${water.year} · Monthly average, estimated`;
+    get('cube-values').textContent = volume === null ? 'Unavailable' : `${format.format(volume)} m³`;
+    get('water-basis').textContent = volume === null ? 'Municipality-wide figure unavailable' : basis;
+    get('cube-unit').textContent = `1 cube = ${format.format(volumePerCube)} m³` + (state ? ' w.e. · Shared scale' : '');
+    get('cube-accounting').textContent = volume === null ? '' : `${cubes} whole cubes represent ${format.format(represented)} m³. Remainder ${format.format(remainder)} m³.`;
     get('water-definition').hidden = !water;
     if (water) {
       const qualifier = volume === null ? 'Available source covers' : 'Water coverage';
@@ -237,15 +237,10 @@ export function mountWaterStory(cities, observations, orbit) {
     if (chapter === 2 && index === 3) city = zurich;
     chapter = index;
     story.dataset.chapter = steps[index].id;
-    get('chapter-title').textContent = titles[index];
+    get('chapter-title').textContent = chapters[index].title;
     story.querySelector('.chapter-index').textContent = '0' + (index+1) + (index < 4 ? ' / Water use and scale' : ' / Seasonal record');
-    get('chapter-lead').textContent = [
-      'How much water does one Zürich resident use?',
-      'Each floor adds ten residents to the building’s water use.',
-      'The city estimate applies the per-resident rate to Zürich’s population.',
-      'Compare a municipality’s water use with a glacier’s net annual loss.',
-      'Follow winter accumulation and summer loss through the observed years.'
-    ][index];
+    get('chapter-lead').textContent = chapters[index].lead;
+    get('story-method').open = false;
     contexts.forEach((context, i) => { context.hidden = i !== index; });
     const exploring = index === 4;
     get('explorer-heading').hidden = !exploring;
@@ -253,12 +248,11 @@ export function mountWaterStory(cities, observations, orbit) {
     get('season-axis').hidden = !exploring || stage.hidden;
     get('story-controls').hidden = exploring;
     story.style.setProperty('--season-progress', exploring ? 1 : 0);
-    story.querySelector('.story-values').hidden = exploring;
     if (exploring) {
       comparisonLayout(0);
-      get('comparison-labels').hidden = true;
       get('comparison-values').hidden = true;
-      explorer.enter(glacier.id, city.municipalityId, sharedDays === 30 ? 'monthly' : 'annual');
+      explorer.enter(seasonalSelection?.id || glacier.id, city.municipalityId, sharedDays === 30 ? 'monthly' : 'annual', seasonalSelection?.year);
+      seasonalSelection = undefined;
       return;
     }
     subjectControls.hidden = index === 0 || index === 2;
@@ -272,13 +266,33 @@ export function mountWaterStory(cities, observations, orbit) {
       get('subject-label').textContent = label;
       subject.replaceChildren(...options);
       subject.value = index === 1 ? String(residents) : city.municipalityId;
-      subjectControls.querySelector('[data-step="-1"]').setAttribute('aria-label', `Previous ${label.toLowerCase()} option`);
-      subjectControls.querySelector('[data-step="1"]').setAttribute('aria-label', `Next ${label.toLowerCase()} option`);
     }
     update();
   }
 
   function syncScroll(index, fraction) {
+    const next = index < 3 ? chapters[index + 1] : undefined;
+    const incoming = Boolean(next && fraction >= 0.5);
+    story.toggleAttribute('data-preview', incoming && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const reveal = incoming ? 0.58 + 0.42 * revealBetween(fraction, 0.5, 0.96) : 0;
+    const outgoing = incoming ? 0 : 1 - (next ? 0.42 * revealBetween(fraction, 0.18, 0.5) : 0);
+    story.style.setProperty('--incoming', reveal);
+    story.style.setProperty('--outgoing', outgoing);
+    story.style.setProperty('--context-caption', next ? 1 - revealBetween(fraction, 0.08, 0.32) : 1);
+    if (reveal > 0) {
+      get('incoming-index').textContent = `0${index + 2} / Water use and scale`;
+      get('incoming-title').textContent = next.title;
+      get('incoming-lead').textContent = next.lead;
+      const scale = index === 2 ? comparisonState(zurich).cityVolume : chapterVolume(index + 1).volume;
+      get('incoming-reading-label').textContent = index === 2 ? 'Zürich water use' : next.label;
+      get('incoming-value').textContent = scale === null ? 'Unavailable' : `${format.format(scale)} m³`;
+      get('incoming-basis').textContent = index === 0 ? `${residents} residents · ${residents / 10} floors` : `Zürich · ${sharedDays === 30 ? 'Monthly estimate' : 'Yearly estimate'}`;
+      if (index === 2) {
+        const { loss } = comparisonState(zurich);
+        get('incoming-loss').textContent = loss === null ? 'Unavailable' : `${format.format(loss)} m³`;
+      }
+    }
+    story.toggleAttribute('data-scaling', index < 3 && fraction > 0 && fraction < 1);
     const previous = transition;
     transition = index < 4 && fraction > 0 && fraction < 1 ? { fromIndex: index, fraction } : undefined;
 
@@ -297,17 +311,17 @@ export function mountWaterStory(cities, observations, orbit) {
   subject.addEventListener('change', () => {
     if (chapter === 1) residents = Number(subject.value);
     if (chapter === 3) city = cityOptions.find(item => item.municipalityId === subject.value);
-    update();
+    update(true);
   }, { signal });
   glacierSelect.addEventListener('change', () => {
     glacier = glaciers.find(item => item.id === glacierSelect.value);
-    update();
+    update(true);
   }, { signal });
   period.addEventListener('change', () => {
     const days = Number(period.value);
     if (chapter === 0 || personDays !== 1) personDays = days;
     sharedDays = days === 1 ? 30 : days;
-    update();
+    update(true);
   }, { signal });
 
   function stepOption(select, direction) {
@@ -317,29 +331,12 @@ export function mountWaterStory(cities, observations, orbit) {
     select.dispatchEvent(new Event('change'));
   }
 
-  for (const [controls, select] of [[subjectControls, subject], [periodControls, period], [glacierControls, glacierSelect]]) {
-    controls.addEventListener('click', event => {
-      const button = event.target.closest('[data-step]');
-      if (button) stepOption(select, Number(button.dataset.step));
-    }, { signal });
-  }
-
-  const headings = [
-    [get('comparison-city-heading'), subject],
-    [get('comparison-period-heading'), period],
-    [get('comparison-glacier-heading'), glacierSelect],
-  ];
-  for (const [heading, select] of headings) {
-    heading.addEventListener('click', () => stepOption(select, 1), { signal });
-  }
-
   const apartmentPanel = get('chapter-context');
   let lastWheel = -Infinity;
   let horizontalDistance = 0;
   let wheelConsumed = false;
   let wheelSelection;
   const wheelZones = [
-    ...headings,
     [get('explorer-glacier'), get('explorer-glacier')], [get('explorer-year'), get('explorer-year')],
     [glacierControls, glacierSelect], [subjectControls, subject], [get('city-map'), period],
     [apartmentPanel, subject], [periodControls, period], [stage, period],
@@ -376,5 +373,14 @@ export function mountWaterStory(cities, observations, orbit) {
     });
   }
 
-  return syncScroll;
+  return {
+    syncScroll,
+    renderer: scene?.renderer,
+    limit: sharedScale.limit,
+    setVisible: value => scene?.setVisible(value),
+    captureComparison() {
+      const pose = scene?.captureComparison();
+      return pose && { ...pose, id: glacier.id, name: glacier.name };
+    },
+  };
 }

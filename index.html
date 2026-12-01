@@ -24,6 +24,7 @@
           <header class="chapter-header"><span class="chapter-index"></span>
 
             <h2 id="chapter-title" tabindex="-1"></h2><p id="chapter-lead"></p>
+            <div class="chapter-preview" aria-hidden="true"><span class="chapter-index" id="incoming-index"></span><p id="incoming-title"></p><p id="incoming-lead"></p></div>
           </header>
           <div class="explorer-heading-slot">
             <section id="explorer-heading" class="explorer-heading" hidden aria-label="Glacier and hydrological year">
@@ -96,52 +97,50 @@
               <a id="explorer-water-source">Municipal water source</a>
             </details>
           </section>
-          <div class="story-inspector"><div id="comparison-labels" hidden>
-            <div class="comparison-city-headings">
-              <span id="individual-consumption-label" hidden>One Zürich resident · consumption</span>
-              <button type="button" id="comparison-city-heading" title="Scroll sideways or click to change city">
-                <span id="comparison-city-label"></span> <span aria-hidden="true">↔</span>
-              </button>
-              <button type="button" id="comparison-period-heading" title="Scroll sideways or click to change consumption period">
-                <span id="comparison-period-label"></span> <span aria-hidden="true">↔</span>
-              </button>
-            </div>
-            <button type="button" id="comparison-glacier-heading" hidden title="Scroll sideways or click to change glacier">
-              <span id="comparison-glacier-label"></span> <span aria-hidden="true">↔</span>
-            </button>
+          <div class="story-inspector" id="story-controls">
+            <section class="story-reading" aria-label="Water consumption">
+              <p class="reading-label" id="water-reading-label"></p>
+              <p class="primary-figure" id="cube-values" aria-live="polite"></p>
+              <p class="reading-caption" id="water-basis"></p>
+              <div class="reading-controls">
+                <div id="subject-controls" class="story-control" hidden>
+                  <label for="story-subject" id="subject-label"></label>
+                  <select id="story-subject"></select>
+                </div>
+                <div id="period-controls" class="story-control">
+                  <label for="story-period">Period</label>
+                  <select id="story-period">
+                    <option value="1">Day</option>
+                    <option value="30" selected>30-day month</option>
+                    <option value="365">365-day year</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+            <section class="story-reading loss-reading" id="comparison-reading" aria-label="Glacier net loss" hidden>
+              <p class="reading-label">Glacier net loss</p>
+              <p class="primary-figure" id="glacier-value" aria-live="polite"></p>
+              <p class="reading-caption">Water equivalent · 2024/25</p>
+              <div id="glacier-controls" class="story-control">
+                <label for="story-glacier">Glacier</label><select id="story-glacier"></select>
+              </div>
+            </section>
+            <aside class="story-notes">
+              <p id="cube-unit"></p>
+              <p id="cube-scale-note" aria-hidden="true"></p>
+              <details id="story-method">
+                <summary>Data &amp; method</summary>
+                <div>
+                  <p id="cube-accounting"></p>
+                  <p id="water-definition" hidden><span id="water-provenance"></span> <a id="water-source">Water source</a></p>
+                  <p id="comparison-values" hidden></p>
+                </div>
+              </details>
+              <a href="#glacier-map" class="story-explore" data-atlas-link>Explore the glaciers <span aria-hidden="true">→</span></a>
+            </aside>
+            <div class="reading-preview loss-preview" aria-hidden="true"><p class="reading-label">Glacier net loss</p><p id="incoming-loss" class="primary-figure"></p><p class="reading-caption">Water equivalent · 2024/25</p></div>
+            <div class="reading-preview water-preview" aria-hidden="true"><p id="incoming-reading-label" class="reading-label"></p><p id="incoming-value" class="primary-figure"></p><p id="incoming-basis" class="reading-caption"></p></div>
           </div>
-          <div id="story-controls">
-            <div id="subject-controls" class="story-control" hidden>
-              <button type="button" data-step="-1">‹</button>
-              <label for="story-subject" id="subject-label"></label>
-              <select id="story-subject"></select>
-              <button type="button" data-step="1">›</button>
-            </div>
-            <div id="period-controls" class="story-control">
-              <button type="button" data-step="-1" aria-label="Previous period">‹</button>
-              <label for="story-period">Period</label>
-              <select id="story-period">
-                <option value="1">Day</option>
-                <option value="30" selected>30-day month</option>
-                <option value="365">365-day year</option>
-              </select>
-              <button type="button" data-step="1" aria-label="Next period">›</button>
-            </div>
-            <div id="glacier-controls" class="story-control" hidden>
-              <button type="button" data-step="-1" aria-label="Previous glacier">‹</button>
-              <label for="story-glacier">Glacier</label><select id="story-glacier"></select>
-              <button type="button" data-step="1" aria-label="Next glacier">›</button>
-            </div>
-          </div>
-          <div id="comparison-values" hidden role="status"></div>
-          <div class="story-values" role="status">
-            <p id="cube-values"></p>
-            <p id="cube-unit"></p>
-            <p id="water-definition" hidden><span id="water-provenance"></span> <a id="water-source">Water source</a></p>
-            <p id="cube-scale-note"></p>
-            <a href="#glacier-map" class="story-explore" data-atlas-link>Open Glacier Explorer <span aria-hidden="true">→</span></a>
-          </div>
-        </div>
         </div>
         <div class="story-track" aria-hidden="true">
           <div class="story-step" id="individual"></div>
@@ -156,8 +155,9 @@
     <section id="glacier-map" class="geographic-explorer" aria-labelledby="geographic-title">
       <header class="geographic-header">
         <div class="geographic-intro">
-          <a class="workspace-back" href="#individual" data-atlas-link>← Back to story</a>
+          <a class="workspace-back" href="#comparison" data-atlas-link>← Back to story</a>
           <h2 id="geographic-title" tabindex="-1">Glacier Explorer</h2>
+          <p class="map-intro">Five glaciers on one water-equivalent scale.</p>
         </div>
         <div class="geographic-tools">
           <div class="geographic-modes" role="group" aria-label="Glacier arrangement">
@@ -169,13 +169,14 @@
         </div>
       </header>
       <div class="geographic-body">
+        <p class="handoff-note" hidden></p>
         <div class="geographic-stage">
           <div class="geographic-labels"><svg aria-hidden="true"></svg></div>
-          <p class="map-gestures">Drag to orbit · Scroll to zoom · Right-drag or Shift-drag to pan</p>
+          <p class="map-gestures">Drag to orbit · Scroll to zoom · Shift-drag to pan</p>
         </div>
         <p data-map-fallback hidden>3D rendering is unavailable. Read the observations in Measurements.</p>
         <div class="geographic-scene-controls">
-          <label class="map-selection" for="map-glacier">Focus on a glacier
+          <label class="map-selection" for="map-glacier">Glacier
             <select id="map-glacier"><option value="">All glaciers</option></select>
           </label>
           <ul class="geographic-key" aria-label="Seasonal legend">
@@ -198,6 +199,7 @@
           <details class="map-details">
             <summary>Measurements<span class="map-source-summary"> &amp; sources</span></summary>
             <div class="map-details-content">
+              <a href="#explorer" class="map-season-link" data-atlas-link data-seasonal-detail>Open annual balance chart ↗</a>
               <p>Signed balances in cubic metres of water equivalent (m³ w.e.). Positive change extends above zero. Negative change extends below. Smaller cubes show the remainder.</p>
               <div class="table-scroll">
                 <table>

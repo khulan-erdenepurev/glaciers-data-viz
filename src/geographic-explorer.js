@@ -1,14 +1,17 @@
 import { defaultMapYear, createGeographicExplorerData, mapVolumePerCube } from './geographic-explorer-data.js';
 import { createGeographicExplorerScene } from './geographic-explorer-scene.js';
+import { handoffProgress, revealBetween } from './narrative-handoff.js';
 import geography from '../data/processed/swiss-glacier-map.json';
 
+const units = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3 });
 const signed = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3, signDisplay: 'exceptZero' });
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 const volumeLabel = volume => volume === null ? 'Unavailable' : signed.format(volume);
 const svgNS = 'http://www.w3.org/2000/svg';
 
-export function mountGeographicExplorer(root, observations) {
+export function mountGeographicExplorer(root, observations, story) {
   const data = createGeographicExplorerData(geography, observations);
+  data.storyCapacity = story.limit;
   const state = { year: defaultMapYear, selected: null, mode: 'map' };
   let formations = data.formationsFor(state.year);
   let scene, timer;
@@ -52,16 +55,18 @@ export function mountGeographicExplorer(root, observations) {
     return [id, { label, reading, line, dot }];
   }));
 
-  function drawLabels(positions, width, height, progress) {
+  function drawLabels(positions, width, height, progress, handoff) {
     leaders.setAttribute('viewBox', `0 0 ${width} ${height}`);
     const visible = positions.filter(({ id, x, y }) => {
       const entry = labels.get(id);
       const inFrame = x >= 0 && x <= width && y >= 0 && y <= height;
-      entry.label.hidden = !inFrame;
-      entry.line.style.display = entry.dot.style.display = inFrame ? '' : 'none';
-      return inFrame;
+      const visible = !handoff || (id === handoff.id ? handoff.progress > 0.16 : handoff.progress > 0.76);
+      entry.label.hidden = !(inFrame && visible);
+      entry.line.style.display = entry.dot.style.display = inFrame && visible ? '' : 'none';
+      return inFrame && visible;
     });
     const ordered = visible.toSorted((a, b) => a.x - b.x);
+    const labelTravel = handoff ? 1 - revealBetween(handoff.progress, 0.71, 1) : progress;
     const split = ordered.length === labels.size ? 3 : ordered.filter(point => point.x < width / 2).length;
     for (const [side, right] of [[ordered.slice(0, split), false], [ordered.slice(split), true]]) {
       let bottom = 14;
@@ -74,13 +79,13 @@ export function mountGeographicExplorer(root, observations) {
         const topRail = Math.max(bottom, Math.min(y - h / 2, railEnd - (side.length - index) * (h + 8)));
         bottom = topRail + h + 8;
         const fittedX = Math.min(width - w - 6, Math.max(6, x - w / 2));
-        const left = width <= 620 ? fittedX : leftRail + (fittedX - leftRail) * progress;
+        const left = width <= 620 ? fittedX : leftRail + (fittedX - leftRail) * labelTravel;
         const dockedY = Math.max(4, y - h - (width <= 620 ? 10 : 22));
-        const top = width <= 620 ? dockedY : topRail + (dockedY - topRail) * progress;
+        const top = width <= 620 ? dockedY : topRail + (dockedY - topRail) * labelTravel;
         label.style.transform = `translate(${left}px, ${top}px)`;
         line.setAttribute('x1', x);
         line.setAttribute('y1', y);
-        line.setAttribute('x2', left + (right ? w * progress / 2 : w * (1 - progress / 2)));
+        line.setAttribute('x2', left + (right ? w * labelTravel / 2 : w * (1 - labelTravel / 2)));
         line.setAttribute('y2', top + h / 2);
         dot.setAttribute('cx', x);
         dot.setAttribute('cy', y);
@@ -137,7 +142,7 @@ export function mountGeographicExplorer(root, observations) {
   }
   get('[data-first]').textContent = year.min;
   get('[data-last]').textContent = year.max;
-  get('[data-map-unit]').textContent = new Intl.NumberFormat('en-CH').format(mapVolumePerCube);
+  get('[data-map-unit]').textContent = units.format(mapVolumePerCube);
 
   function stop() {
     clearInterval(timer);
@@ -158,6 +163,11 @@ export function mountGeographicExplorer(root, observations) {
     if (state.selected) inspector.open = !compactViewport.matches;
     renderReadings();
   }
+  get('[data-seasonal-detail]').addEventListener('click', () => {
+    document.dispatchEvent(new CustomEvent('atlaschartselection', {
+      detail: { id: state.selected, year: state.year },
+    }));
+  }, { signal });
   selector.addEventListener('change', () => focus(selector.value), { signal });
   reset.addEventListener('click', () => scene?.reset(), { signal });
   compactViewport.addEventListener('change', event => {
@@ -235,26 +245,22 @@ export function mountGeographicExplorer(root, observations) {
       exitFullscreen();
     }
   }, { signal });
-  let stageVisible = false;
-  document.addEventListener('atlasmapvisibility', event => {
-    stageVisible = event.detail;
-    scene?.setVisible(stageVisible);
-  }, { signal });
   renderReadings();
 
-  const start = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    start.disconnect();
+  let attempted = false;
+  function start() {
+    if (attempted) return;
+    attempted = true;
     try {
-      scene = createGeographicExplorerScene(stage, data, drawLabels);
+      if (!story.renderer) throw new Error('WebGL renderer unavailable');
+      scene = createGeographicExplorerScene(stage, data, drawLabels, story.renderer);
       if (state.mode !== 'map') scene.setMode(state.mode);
-      scene.setVisible(stageVisible);
       scene.show(formations);
       if (state.selected) scene.focus(state.selected);
-      const canvas = stage.querySelector('canvas');
+      const canvas = story.renderer.domElement;
       let down;
       canvas.addEventListener('pointerdown', event => {
-        down = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+        down = stage.contains(canvas) && event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
       }, { signal });
       canvas.addEventListener('pointermove', event => {
         if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) down = null;
@@ -273,13 +279,44 @@ export function mountGeographicExplorer(root, observations) {
       get('[data-map-fallback]').hidden = false;
       details.open = true;
     }
-  });
-  start.observe(stage);
+  }
 
   if (import.meta.hot) import.meta.hot.dispose(() => {
-    start.disconnect();
     stop();
     controller.abort();
     scene?.dispose();
   });
+  const note = get('.handoff-note');
+  let guide;
+  return function updateMap(progress, active, source) {
+    if (!progress && !active) {
+      scene?.setVisible(false);
+      guide = undefined;
+      return;
+    }
+    start();
+    if (source && source !== guide) {
+      guide = source;
+      state.mode = root.dataset.mapMode = 'map';
+      for (const button of root.querySelectorAll('button[data-map-mode]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.mapMode === 'map'));
+      }
+      state.selected = source.id;
+      selector.value = source.id;
+      inspector.open = false;
+      details.open = false;
+      note.textContent = `${source.name} · Annual net loss → seasonal balances · ${units.format(source.unit)} → ${units.format(mapVolumePerCube)} m³ per cube`;
+      scene?.setMode('map');
+      setYear(defaultMapYear);
+    }
+    scene?.setVisible(true);
+    scene?.enter(progress, source, active);
+    const passage = handoffProgress(progress);
+    const showingNote = !active && source && progress > 0.13;
+    note.hidden = !showingNote;
+    if (showingNote) {
+      note.style.opacity = String(passage.boundary * (1 - passage.workspace));
+    }
+  };
+
 }

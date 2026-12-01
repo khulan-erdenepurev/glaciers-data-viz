@@ -1,12 +1,13 @@
 import {
   Color, Raycaster, Vector2, BoxGeometry, BufferGeometry, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
-  Object3D, OrthographicCamera, Path, Plane, PlaneGeometry, Quaternion, Scene, Shape, ShapeGeometry, Vector3, WebGLRenderer,
+  Object3D, OrthographicCamera, Path, Plane, PlaneGeometry, Quaternion, Scene, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import { framingEnvelope } from './camera-framing.js';
 import { createPileSlots, pileIsSettled, retargetPile } from './cube-layout.js';
-import { mapCubePose, mapCubeSize, mapSlotIndex } from './geographic-explorer-data.js';
+import { mapCubePose, mapCubeSize, mapSlotIndex, mapVolumePerCube } from './geographic-explorer-data.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createSeasonMaterials } from './season-materials.js';
+import { handoffProgress } from './narrative-handoff.js';
+import { cubeFaceMaterials, createSeasonMaterials } from './season-materials.js';
 
 const mapView = new Vector3(0.5, 7, 10).normalize();
 const rowView = new Vector3(0, 1.7, 10).normalize();
@@ -52,14 +53,8 @@ function addBoundary(scene, polygons) {
   };
 }
 
-export function createGeographicExplorerScene(host, data, drawLabels) {
-  const renderer = new WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.localClippingEnabled = true;
+export function createGeographicExplorerScene(host, data, drawLabels, renderer) {
   const canvas = renderer.domElement;
-  canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', 'Glacier formations in 3D. Drag to orbit, scroll to zoom, or use arrow keys to pan.');
-  host.prepend(renderer.domElement);
   const scene = new Scene();
   const boundary = addBoundary(scene, data.polygons);
   const rowHalfWidth = rowSpacing * (data.glacierCount - 1) / 2 + 2.3;
@@ -79,6 +74,7 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
   controls.minZoom = 0.44;
   controls.maxZoom = 48;
   controls.maxTargetRadius = 42;
+  controls.enabled = false;
   controls.listenToKeyEvents(canvas);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const geometry = new BoxGeometry();
@@ -106,6 +102,17 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
     scene.add(mesh);
     return mesh;
   }));
+  const annualMaterials = cubeFaceMaterials();
+  const annualPiles = [0, 1].map(() => {
+    const pile = new InstancedMesh(geometry, annualMaterials, data.storyCapacity);
+    pile.count = 0;
+    pile.frustumCulled = false;
+    scene.add(pile);
+    return pile;
+  });
+  const storySlots = createPileSlots(data.storyCapacity);
+  const arrival = new Vector3();
+  let handoff;
   const piles = new Map();
   let formations = [];
   let selected = null;
@@ -118,7 +125,7 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
   const owners = new Map(meshes.flat().map(mesh => [mesh, []]));
   let width = 0, height = 0;
   let frame, previous;
-  let visible = true;
+  let visible = false;
 
   function overviewZoom(view, aspect) {
     if (view === 'comparison') {
@@ -169,10 +176,11 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
     if (!width || !height) return false;
     const blend = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 125);
     const goal = Number(mode === 'comparison');
-    mixture += (goal - mixture) * blend;
+    mixture = handoff ? 0 : mixture + (goal - mixture) * blend;
     if (Math.abs(goal - mixture) < 0.001) mixture = goal;
     const progress = mixture ** 2 * (3 - 2 * mixture);
-    boundary.fade(1 - progress);
+    const passage = handoff && handoffProgress(handoff.progress);
+    boundary.fade(passage ? passage.boundary : 1 - progress);
     rowMaterial.opacity = progress * 0.28;
     rowPlane.visible = progress > 0;
 
@@ -180,25 +188,67 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
       const center = centers.get(id) ?? new Vector3();
       const rowX = (index - (data.glacierCount - 1) / 2) * rowSpacing;
       center.set(position.x + (rowX - position.x) * progress, 0, position.z * (1 - progress));
+      if (passage && id === handoff.id) {
+        arrival.copy(handoff.right).multiplyScalar(handoff.separation * handoff.unitScale);
+        center.lerpVectors(arrival, center, passage.travel);
+      }
       centers.set(id, center);
     });
-    let moving = frameCamera(blend);
-    moving = controls.update() || moving || mixture !== goal;
+    let moving = false;
+    annualPiles.forEach(pile => { pile.count = 0; });
+    if (passage) {
+      const { center, direction: fromDirection, unitScale, edge, piles, separation } = handoff;
+      const aspect = width / height;
+      direction.copy(fromDirection).lerp(mapView, passage.travel).normalize();
+      controls.target.copy(center).multiplyScalar(unitScale * (1 - passage.travel));
+      camera.position.copy(direction).multiplyScalar(cameraDistance).add(controls.target);
+      camera.lookAt(controls.target);
+      const entryHeight = handoff.halfHeight * unitScale;
+      const mapHeight = halfHeight / overviewZoom('map', aspect);
+      camera.zoom = halfHeight / (entryHeight + (mapHeight - entryHeight) * passage.zoom);
+      camera.updateProjectionMatrix();
+
+      annualPiles.forEach((mesh, group) => {
+        const amountVisible = group === 0 ? passage.city : passage.annual;
+        const values = piles[group] ?? [];
+        const center = group === 0
+          ? arrival.copy(handoff.right).multiplyScalar((-separation - (1 - passage.city) * handoff.halfHeight * 1.2) * unitScale)
+          : centers.get(handoff.id);
+        for (let index = 0; index < Math.ceil(values.length * amountVisible); index++) {
+          const amount = values[index];
+          if (!amount) continue;
+          const slot = storySlots[index];
+          const size = edge * unitScale;
+          const liftScale = Math.min(edge / 0.26, handoff.halfHeight * 0.22);
+          const lift = (1 - amount) ** 2 * (0.85 + (index % 7) * 0.12) * liftScale * unitScale;
+          transform.position.set(slot.x * size * 1.045 + center.x, slot.y * size * 1.045 + size / 2 + lift, slot.z * size * 1.045 + center.z);
+          transform.scale.setScalar(size);
+          transform.updateMatrix();
+          mesh.setMatrixAt(mesh.count++, transform.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    } else {
+      moving = frameCamera(blend);
+      moving = controls.update() || moving || mixture !== goal;
+    }
     camera.updateMatrixWorld();
 
     meshes.flat().forEach(mesh => { mesh.count = 0; });
     const tops = new Map();
     for (const [key, pile] of piles) {
       const { glacier, season, sign, target } = pile;
-      pile.progress = reducedMotion.matches ? Array(target).fill(1)
+      if (!passage) pile.progress = reducedMotion.matches ? Array(target).fill(1)
         : pileIsSettled(pile.progress, target) ? pile.progress : retargetPile(pile.progress, target, elapsed);
-      if (!pile.progress.length) {
+      if (!passage && !pile.progress.length) {
         piles.delete(key);
         continue;
       }
-      moving ||= !pileIsSettled(pile.progress, target);
+      moving ||= !passage && !pileIsSettled(pile.progress, target);
       const mesh = meshes[season][Number(sign < 0)];
-      pile.progress.forEach((amount, index) => {
+      const reveal = passage ? (glacier.id === handoff.id ? passage.seasonal : passage.neighbours) : 1;
+      const values = passage ? Array(target).fill(reveal) : pile.progress;
+      values.forEach((amount, index) => {
         if (amount <= 0) return;
         const { slot, fraction } = pile.cells[index];
         const { x, y, z, size } = mapCubePose(slot, sign, amount, fraction);
@@ -220,13 +270,16 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
     canvas.dataset.zoom = camera.zoom.toFixed(4);
     canvas.dataset.cameraTarget = controls.target.toArray().map(value => value.toFixed(3)).join(',');
     canvas.dataset.comparisonProgress = progress.toFixed(4);
+    canvas.dataset.handoff = handoff?.progress.toFixed(3) ?? '';
+    renderer.localClippingEnabled = true;
     renderer.render(scene, camera);
     drawLabels(formations.map(({ id }) => {
       projected.copy(centers.get(id));
-      projected.y = tops.get(id) ?? 0;
+      const annualHeight = passage && id === handoff.id ? 3 * handoff.edge * handoff.unitScale * passage.annual : 0;
+      projected.y = Math.max(tops.get(id) ?? 0, annualHeight);
       projected.project(camera);
       return { id, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2 };
-    }), width, height, progress);
+    }), width, height, progress, handoff);
     return moving;
   }
 
@@ -261,8 +314,10 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
     animate();
   }
 
-  const observer = new ResizeObserver(([entry]) => {
-    ({ width, height } = entry.contentRect);
+  function resize() {
+    if (!visible) return;
+    width = host.clientWidth;
+    height = host.clientHeight;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
     const aspect = width / height;
@@ -272,9 +327,10 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
-    if (!interacted) framing = focused ? 'focus' : 'reset';
+    if (!interacted && !handoff) framing = focused ? 'focus' : 'reset';
     animate();
-  });
+  }
+  const observer = new ResizeObserver(resize);
   observer.observe(host);
   let interacted = false, focused = false;
   controls.addEventListener('change', animate);
@@ -301,8 +357,8 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
       mesh.dispose();
     }
     materials.flat().forEach(material => material.dispose());
-    renderer.dispose();
-    renderer.domElement.remove();
+    annualPiles.forEach(mesh => mesh.dispose());
+    annualMaterials.forEach(material => material.dispose());
   }
   function pick(event) {
     const rect = host.getBoundingClientRect();
@@ -314,11 +370,36 @@ export function createGeographicExplorerScene(host, data, drawLabels) {
   return {
     show, dispose, pick,
     setVisible(value) {
+      if (visible === value) return;
       visible = value;
-      if (value) animate();
-      else {
+      if (value) {
+        host.prepend(canvas);
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.removeAttribute('aria-hidden');
+        canvas.tabIndex = 0;
+        canvas.setAttribute('aria-label', 'Glacier formations in 3D. Drag to orbit, scroll to zoom, or use arrow keys to pan.');
+        resize();
+      } else {
+        controls.enabled = false;
         cancelAnimationFrame(frame);
         frame = undefined;
+      }
+    },
+    enter(progress, source, active) {
+      const wasGuided = Boolean(handoff);
+      handoff = source && !active ? { ...source, progress, unitScale: mapCubeSize * Math.cbrt(source.unit / mapVolumePerCube) / source.edge } : undefined;
+      controls.enabled = active;
+      canvas.style.touchAction = active ? 'none' : 'pan-y';
+      if ((wasGuided || source) && active) {
+        for (const pile of piles.values()) pile.progress = Array(pile.target).fill(1);
+        framing = 'reset';
+        // Snap only the final subpixel difference before handing over to the controls.
+        draw(1e6);
+      } else if (handoff) {
+        draw(0);
+      } else {
+        animate();
       }
     },
     setMode(value) {

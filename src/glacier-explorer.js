@@ -150,7 +150,8 @@ export function mountGlacierExplorer({ get, observations, cities, scene, signal,
       const { winter, summer } = seasonalBalance(nearestObservation(byGlacier.get(glacierId), selectedYear));
       return [winter.volume, summer.volume];
     },
-    enter(glacierId, cityId, periodName) {
+    enter(glacierId, cityId, periodName, year) {
+      if (year !== undefined) selectedYear = year;
       glacier.value = glacierId;
       city.value = cityId;
       period.value = periodName;

@@ -9,7 +9,7 @@ import { orbitView } from './orbit.js';
 import { createStoryContext } from './story-context.js';
 import { seasonalCubeY, seasonalFrame } from './seasonal-frame.js';
 import { advanceTransitionCounts, scaleTransition } from './scale-transition.js';
-import { chapterFrame, chapterCameraAt, mixFrame, viewDirection } from './camera-framing.js';
+import { chapterFrame, chapterCameraAt, framingEnvelope, mixFrame, viewDirection } from './camera-framing.js';
 
 export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, orbit } = {}) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -56,6 +56,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   let targets = [];
   let progress = [];
   let frame;
+  let visible = true;
   let edgeRatio = 1;
   let scrubState;
 
@@ -72,7 +73,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   let view = orbitView(viewDirection, orbit.angle);
   const anchor = new Vector3();
   const deckDepth = new Vector3();
-  const separation = scale => edge * scale.edgeRatio * 17;
+  const separation = scale => edge * scale.edgeRatio * (container.parentElement.clientWidth <= 540 ? 13.5 : 17);
   function countsFor(volumes, scale) {
     return volumes.map(volume => quantifyVolume(volume, scale.volumePerCube, scale.limit).count);
   }
@@ -111,6 +112,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   }
 
   function draw(elapsed = 0, immediate = false) {
+    if (!visible) return false;
     const height = container.clientHeight;
     const width = container.parentElement.clientWidth;
     const plotWidth = container.clientWidth;
@@ -147,7 +149,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     const sceneSize = journey === 0 ? visualSize : Math.min(visualSize, contextSpan * worldPerPixel * (0.31 - 0.17 * Math.min(1, journey)));
     const cityShift = cityProgress * contextSpan * 0.055;
     const exit = comparisonPose ? ease(comparisonPose.t) * contextSpan : 0;
-    const contextX = contextSpan / 2 - cityShift - exit;
+    const contextX = contextSpan / 2 + cityShift - exit;
     anchor.copy(center).addScaledVector(right, (contextX - (width + contextWidth) / 2) * worldPerPixel);
     anchor.y = 0;
     const groundProjection = center.dot(up) - halfHeight * (0.25 + cityProgress * 0.05);
@@ -235,12 +237,16 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     } else if (seasonal) {
       placeSeasons(progress, seasonSigns);
     } else if (comparisonPose) {
-      const { t, from, scale, counts, regroup, glacierGrowth } = comparisonPose;
+      const { t, from, scale, counts, regroup, glacierGrowth, glacierRadius } = comparisonPose;
       const offset = separation(scale);
       placeRegrouped(regroup, from.count, from, scale, -offset * ease(t));
       const growing = counts[1] * glacierGrowth;
+      // The right edge enters before the city context gives up the full frustum.
+      // Move the glacier inward only as much as that moving viewport requires.
+      const visibleRight = center.dot(right) + halfHeight * aspect;
+      const glacierOffset = Math.min(offset, visibleRight - glacierRadius * 1.08);
       for (let i = 0; i < Math.ceil(growing); i++) {
-        place(i, Math.min(1, growing - i), scale.edgeRatio, offset);
+        place(i, Math.min(1, growing - i), scale.edgeRatio, glacierOffset);
       }
     } else if (scrubState) {
       placeRegrouped(scrubState, scrubState.sourceCount, scrubState.from, scrubState.to);
@@ -261,6 +267,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   }
 
   function resize() {
+    if (!visible) return;
     const width = container.clientWidth;
     const height = container.clientHeight;
     if (!width || !height) return;
@@ -272,6 +279,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   observer.observe(container);
 
   function animate(advance) {
+    if (!visible) return;
     cancelAnimationFrame(frame);
     let previous = performance.now();
     function tick(now) {
@@ -385,8 +393,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     edgeRatio = scale.edgeRatio;
     // Regroup the moving city in place before the glacier enters at the shared unit.
     const regroup = scaleTransition(t / 0.65, counts[0], from.zoom, scale.zoom);
-    const glacierGrowth = Math.max(0, (t - 0.65) / 0.35);
-    comparisonPose = { t, from, scale, counts, sourceAspect, regroup, glacierGrowth };
+    const glacierGrowth = ease((t - 0.48) / 0.52);
+    const { radius: glacierRadius } = framingEnvelope(slots, counts[1], edge * scale.edgeRatio);
+    comparisonPose = { t, from, scale, counts, sourceAspect, regroup, glacierGrowth, glacierRadius };
     if (t === 1) {
       targets = counts;
       progress = counts.map(count => Array(count).fill(1));
@@ -440,7 +449,36 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
 
   resize();
   return {
-    show, scrubScale, scrubComparison, scrubSeasons, dispose,
+    renderer, show, scrubScale, scrubComparison, scrubSeasons, dispose,
+    setVisible(value) {
+      if (visible === value) return;
+      visible = value;
+      if (!value) {
+        cancelAnimationFrame(frame);
+        animatingPair = false;
+        return;
+      }
+      container.append(renderer.domElement);
+      delete renderer.domElement.dataset.handoff;
+      renderer.domElement.removeAttribute('tabindex');
+      renderer.domElement.removeAttribute('aria-label');
+      renderer.domElement.setAttribute('aria-hidden', 'true');
+      renderer.domElement.style.touchAction = 'pan-y';
+      resize();
+    },
+    captureComparison() {
+      if (!activeScale?.comparison || !cameraFrame) return null;
+      return {
+        halfHeight: cameraFrame.halfHeight,
+        center: cameraFrame.center.clone(),
+        direction: view.direction.clone(),
+        right: view.right.clone(),
+        separation: separation(activeScale),
+        edge: edge * edgeRatio,
+        unit: activeScale.volumePerCube,
+        piles: progress.map(pile => [...pile]),
+      };
+    },
     setContext(progress, residents) {
       journey = reducedMotion.matches ? Math.floor(progress) : progress;
       population = residents;
