@@ -1,21 +1,26 @@
 import {
-  Color, Raycaster, Vector2, BoxGeometry, BufferGeometry, DoubleSide, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
-  Object3D, OrthographicCamera, Path, Plane, Scene, Shape, ShapeGeometry, Vector3, WebGLRenderer,
+  Color, Raycaster, Vector2, BoxGeometry, BufferGeometry, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
+  Object3D, OrthographicCamera, Path, Plane, PlaneGeometry, Quaternion, Scene, Shape, ShapeGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { framingEnvelope } from './camera-framing.js';
 import { createPileSlots, pileIsSettled, retargetPile } from './cube-layout.js';
 import { mapCubePose, mapCubeSize, mapSlotIndex } from './geographic-explorer-data.js';
-import { orbitView } from './orbit.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createSeasonMaterials } from './season-materials.js';
 
-const mapView = new Vector3(2.4, 6.5, 10).normalize();
-const waterColors = ['#477c9b', '#356783', '#8bb4cb', '#264e68', '#558aa9', '#558aa9'];
+const mapView = new Vector3(0.5, 7, 10).normalize();
+const rowView = new Vector3(0, 1.7, 10).normalize();
+const cameraDistance = 64;
+const rowSpacing = 3.5;
+const origin = new Vector3();
 
 function addBoundary(scene, polygons) {
-  const outline = new LineBasicMaterial({ color: '#708a8f' });
+  const boundary = new Group();
+  scene.add(boundary);
+  const outline = new LineBasicMaterial({ color: '#567985', transparent: true, depthWrite: false });
   // The reference plane tints cubes beneath it, without writing to their depth buffer.
   const surface = new MeshBasicMaterial({
-    color: '#8ba2a5', transparent: true, opacity: 0.38, depthWrite: false, side: DoubleSide,
+    color: '#9abfc7', transparent: true, opacity: 0.32, depthWrite: false, side: DoubleSide,
   });
   const geometries = [];
   for (const [exterior, ...interiors] of polygons) {
@@ -27,37 +32,68 @@ function addBoundary(scene, polygons) {
       if (index) shape.holes.push(path);
       const line = new BufferGeometry().setFromPoints(ring.slice(0, -1).map(point => new Vector3(point.x, 0, point.z)));
       geometries.push(line);
-      scene.add(new LineLoop(line, outline));
+      boundary.add(new LineLoop(line, outline));
     }
     const fill = new ShapeGeometry(shape).rotateX(Math.PI / 2);
     geometries.push(fill);
-    scene.add(new Mesh(fill, surface));
+    boundary.add(new Mesh(fill, surface));
   }
-  return () => {
-    geometries.forEach(geometry => geometry.dispose());
-    outline.dispose();
-    surface.dispose();
+  return {
+    fade(opacity) {
+      boundary.visible = opacity > 0;
+      outline.opacity = opacity;
+      surface.opacity = opacity * 0.32;
+    },
+    dispose() {
+      geometries.forEach(geometry => geometry.dispose());
+      outline.dispose();
+      surface.dispose();
+    },
   };
 }
 
-export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
+export function createGeographicExplorerScene(host, data, drawLabels) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.localClippingEnabled = true;
-  renderer.domElement.setAttribute('aria-hidden', 'true');
+  const canvas = renderer.domElement;
+  canvas.tabIndex = 0;
+  canvas.setAttribute('aria-label', 'Glacier formations in 3D. Drag to orbit, scroll to zoom, or use arrow keys to pan.');
   host.prepend(renderer.domElement);
   const scene = new Scene();
-  const removeBoundary = addBoundary(scene, data.polygons);
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  const boundary = addBoundary(scene, data.polygons);
+  const rowHalfWidth = rowSpacing * (data.glacierCount - 1) / 2 + 2.3;
+  const rowSurface = new PlaneGeometry(rowHalfWidth * 2, 4.8).rotateX(-Math.PI / 2);
+  const rowMaterial = new MeshBasicMaterial({
+    color: '#87b6c8', transparent: true, opacity: 0, depthWrite: false, side: DoubleSide,
+  });
+  const rowPlane = new Mesh(rowSurface, rowMaterial);
+  scene.add(rowPlane);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 240);
+  camera.position.copy(mapView).multiplyScalar(cameraDistance);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.09;
+  controls.minPolarAngle = 0.025;
+  controls.maxPolarAngle = Math.PI - 0.025;
+  controls.minZoom = 0.44;
+  controls.maxZoom = 48;
+  controls.maxTargetRadius = 42;
+  controls.listenToKeyEvents(canvas);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const geometry = new BoxGeometry();
   const transform = new Object3D();
   const projected = new Vector3();
   const slots = createPileSlots(data.slotCapacity);
   const stackBounds = framingEnvelope(slots, slots.length, mapCubeSize);
-  const boundaryRadius = Math.max(...data.polygons.flat(2).map(({ x, z }) => Math.hypot(x, z)));
+  const boundaryPoints = data.polygons.flat(2);
+  const boundaryRadius = Math.max(...boundaryPoints.map(({ x, z }) => Math.hypot(x, z)));
+  const mapRight = new Vector3(mapView.z, 0, -mapView.x).normalize();
+  const mapUp = new Vector3().crossVectors(mapView, mapRight);
+  const mapHalfWidth = Math.max(...boundaryPoints.map(point => Math.abs(mapRight.dot(point))));
+  const mapHalfDepth = Math.max(...boundaryPoints.map(point => Math.abs(mapUp.dot(point))));
   const planes = [new Plane(new Vector3(0, 1, 0), 0), new Plane(new Vector3(0, -1, 0), 0)];
-  const materials = createSeasonMaterials(waterColors);
+  const materials = createSeasonMaterials();
   const meshes = materials.map(faces => planes.map(plane => {
     const clipped = faces.map(face => {
       const material = face.clone();
@@ -72,45 +108,86 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
   }));
   const piles = new Map();
   let formations = [];
-  let selected = null, zoom = 1, entrance = 1, entryId;
-  const target = new Vector3(), desiredTarget = new Vector3();
+  let selected = null;
+  let mode = 'map', mixture = 0, framing = 'reset';
+  let halfHeight = 1;
+  const centers = new Map();
+  const direction = new Vector3(), desiredTarget = new Vector3(), oldTarget = new Vector3();
+  const turn = new Quaternion(), easedTurn = new Quaternion();
   const tint = new Color(), picker = new Raycaster();
   const owners = new Map(meshes.flat().map(mesh => [mesh, []]));
   let width = 0, height = 0;
   let frame, previous;
+  let visible = true;
+
+  function overviewZoom(view, aspect) {
+    if (view === 'comparison') {
+      return halfHeight / Math.max(rowHalfWidth / (aspect * 0.9), (stackBounds.top + 1.5) / 0.82);
+    }
+    const fraction = width < 620 ? 0.9 : 0.75;
+    return halfHeight / Math.max(mapHalfWidth / (aspect * fraction), mapHalfDepth / 0.67);
+  }
+
+  function frameCamera(blend) {
+    if (!framing) return false;
+    const aspect = width / height;
+    const focus = framing === 'focus' && centers.get(selected);
+    desiredTarget.copy(focus || origin);
+    oldTarget.copy(controls.target);
+    controls.target.lerp(desiredTarget, blend);
+    camera.position.add(controls.target).sub(oldTarget);
+
+    const goalZoom = focus
+      ? halfHeight / Math.max((stackBounds.radius + 0.4) / (aspect * 0.83), stackBounds.top + 0.85)
+      : overviewZoom(mode, aspect);
+    camera.zoom += (goalZoom - camera.zoom) * blend;
+
+    const goalDirection = mode === 'comparison' ? rowView : mapView;
+    direction.copy(camera.position).sub(controls.target).normalize();
+    const turnCamera = framing === 'reset';
+    if (turnCamera) {
+      turn.setFromUnitVectors(direction, goalDirection);
+      direction.applyQuaternion(easedTurn.identity().slerp(turn, blend));
+      camera.position.copy(direction).multiplyScalar(cameraDistance).add(controls.target);
+    }
+    camera.updateProjectionMatrix();
+    const settling = Math.abs(camera.zoom - goalZoom) > 0.002 ||
+      controls.target.distanceToSquared(desiredTarget) > 0.000004 ||
+      (turnCamera && direction.distanceToSquared(goalDirection) > 0.000004);
+    if (!settling && (mixture === 0 || mixture === 1)) {
+      camera.position.add(desiredTarget).sub(controls.target);
+      controls.target.copy(desiredTarget);
+      if (turnCamera) camera.position.copy(goalDirection).multiplyScalar(cameraDistance).add(desiredTarget);
+      camera.zoom = goalZoom;
+      camera.updateProjectionMatrix();
+      framing = undefined;
+    }
+    return settling;
+  }
 
   function draw(elapsed) {
     if (!width || !height) return false;
-    const { direction, up } = orbitView(mapView, orbit.angle);
-    const depthScale = Math.hypot(up.x, up.z);
-    const glacierRadius = Math.max(0, ...formations.map(({ position }) => Math.hypot(position.x, position.z)));
-    const pileRadius = glacierRadius + stackBounds.radius;
-    const horizontal = Math.max(boundaryRadius, pileRadius);
-    const vertical = Math.max(boundaryRadius * depthScale, pileRadius * depthScale + stackBounds.top * up.y);
-    const aspect = width / height;
-    const halfHeight = Math.max(horizontal / (aspect * 0.93), vertical / 0.92);
-    const focused = formations.find(item => item.id === selected);
-    const entryGlacier = formations.find(item => item.id === entryId);
-    const goalZoom = (focused ? 3.1 : 1) + 1.6 * (1 - entrance);
-    const blend = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 160);
-    desiredTarget.set(0,0,0);
-    if (focused) desiredTarget.copy(focused.position);
-    else if (entryGlacier) desiredTarget.copy(entryGlacier.position).multiplyScalar(1-entrance);
-    target.lerp(desiredTarget, blend);
-    zoom += (goalZoom - zoom) * blend;
-    camera.zoom = zoom;
-    camera.position.copy(direction).multiplyScalar(60).add(target);
-    camera.lookAt(target);
-    camera.left = -halfHeight * aspect;
-    camera.right = halfHeight * aspect;
-    camera.top = halfHeight;
-    camera.bottom = -halfHeight;
-    camera.updateProjectionMatrix();
+    const blend = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 125);
+    const goal = Number(mode === 'comparison');
+    mixture += (goal - mixture) * blend;
+    if (Math.abs(goal - mixture) < 0.001) mixture = goal;
+    const progress = mixture ** 2 * (3 - 2 * mixture);
+    boundary.fade(1 - progress);
+    rowMaterial.opacity = progress * 0.28;
+    rowPlane.visible = progress > 0;
+
+    formations.forEach(({ id, position }, index) => {
+      const center = centers.get(id) ?? new Vector3();
+      const rowX = (index - (data.glacierCount - 1) / 2) * rowSpacing;
+      center.set(position.x + (rowX - position.x) * progress, 0, position.z * (1 - progress));
+      centers.set(id, center);
+    });
+    let moving = frameCamera(blend);
+    moving = controls.update() || moving || mixture !== goal;
     camera.updateMatrixWorld();
 
     meshes.flat().forEach(mesh => { mesh.count = 0; });
     const tops = new Map();
-    let moving = Math.abs(zoom-goalZoom) > .0003 || target.distanceTo(desiredTarget) > .001;
     for (const [key, pile] of piles) {
       const { glacier, season, sign, target } = pile;
       pile.progress = reducedMotion.matches ? Array(target).fill(1)
@@ -125,11 +202,12 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
         if (amount <= 0) return;
         const { slot, fraction } = pile.cells[index];
         const { x, y, z, size } = mapCubePose(slot, sign, amount, fraction);
-        transform.position.set(glacier.position.x + x, y, glacier.position.z + z);
+        const center = centers.get(glacier.id);
+        transform.position.set(center.x + x, y, center.z + z);
         transform.scale.setScalar(size);
         transform.updateMatrix();
         owners.get(mesh)[mesh.count] = glacier.id;
-        tint.setScalar(selected && selected !== glacier.id ? 1.55 : 1);
+        tint.set(focused && selected !== glacier.id ? "#a6b6c2" : "#ffffff");
         mesh.setColorAt(mesh.count,tint);
         mesh.setMatrixAt(mesh.count++, transform.matrix);
         if (sign > 0) tops.set(glacier.id, Math.max(tops.get(glacier.id) ?? 0, y + size / 2));
@@ -137,24 +215,29 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
     }
     meshes.flat().forEach(mesh => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.boundingSphere = null; });
     renderer.domElement.dataset.activeCubes = String(meshes.flat().reduce((sum, mesh) => sum + mesh.count, 0));
-    renderer.domElement.dataset.orbitAngle = String(orbit.angle);
+    canvas.dataset.azimuth = controls.getAzimuthalAngle().toFixed(4);
+    canvas.dataset.elevation = (Math.PI / 2 - controls.getPolarAngle()).toFixed(4);
+    canvas.dataset.zoom = camera.zoom.toFixed(4);
+    canvas.dataset.cameraTarget = controls.target.toArray().map(value => value.toFixed(3)).join(',');
+    canvas.dataset.comparisonProgress = progress.toFixed(4);
     renderer.render(scene, camera);
-    drawLabels(formations.map(({ id, position }) => {
-      projected.set(position.x, tops.get(id) ?? 0, position.z).project(camera);
+    drawLabels(formations.map(({ id }) => {
+      projected.copy(centers.get(id));
+      projected.y = tops.get(id) ?? 0;
+      projected.project(camera);
       return { id, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2 };
-    }), width, height);
+    }), width, height, progress);
     return moving;
   }
 
   function tick(now) {
-    frame = undefined;
-    const elapsed = Math.min(64, now - previous);
+    const elapsed = Math.max(1, Math.min(64, now - previous));
     previous = now;
-    if (draw(elapsed)) frame = requestAnimationFrame(tick);
+    frame = draw(elapsed) ? requestAnimationFrame(tick) : undefined;
   }
 
   function animate() {
-    if (frame !== undefined) return;
+    if (!visible || frame !== undefined) return;
     previous = performance.now();
     frame = requestAnimationFrame(tick);
   }
@@ -180,17 +263,38 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
 
   const observer = new ResizeObserver(([entry]) => {
     ({ width, height } = entry.contentRect);
+    if (!width || !height) return;
     renderer.setSize(width, height, false);
+    const aspect = width / height;
+    halfHeight = Math.max(boundaryRadius, rowHalfWidth) / Math.min(1, aspect);
+    camera.left = -halfHeight * aspect;
+    camera.right = halfHeight * aspect;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
+    camera.updateProjectionMatrix();
+    if (!interacted) framing = focused ? 'focus' : 'reset';
     animate();
   });
   observer.observe(host);
-  const unsubscribe = orbit.subscribe(animate);
+  let interacted = false, focused = false;
+  controls.addEventListener('change', animate);
+  controls.addEventListener('start', () => {
+    interacted = true;
+    framing = undefined;
+  });
+  function reframe(next) {
+    interacted = false;
+    framing = next;
+    animate();
+  }
 
   function dispose() {
     observer.disconnect();
-    unsubscribe();
+    controls.dispose();
     cancelAnimationFrame(frame);
-    removeBoundary();
+    boundary.dispose();
+    rowSurface.dispose();
+    rowMaterial.dispose();
     geometry.dispose();
     for (const mesh of meshes.flat()) {
       mesh.material.forEach(material => material.dispose());
@@ -203,12 +307,33 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
   function pick(event) {
     const rect = host.getBoundingClientRect();
     picker.setFromCamera(new Vector2((event.clientX-rect.left)/rect.width*2-1, 1-(event.clientY-rect.top)/rect.height*2),camera);
-    const hit = picker.intersectObjects(meshes.flat(),false)[0];
+    const hit = picker.intersectObjects(meshes.flat(), false).find(({ object, point }) =>
+      object.material[0].clippingPlanes[0].distanceToPoint(point) >= -0.000001);
     return hit && owners.get(hit.object)[hit.instanceId];
   }
-  return { show, dispose, pick, enter(progress,id) {
-    entrance = progress;
-    entryId = id;
-    animate();
-  }, focus(id) { selected = id; animate(); } };
+  return {
+    show, dispose, pick,
+    setVisible(value) {
+      visible = value;
+      if (value) animate();
+      else {
+        cancelAnimationFrame(frame);
+        frame = undefined;
+      }
+    },
+    setMode(value) {
+      mode = value;
+      focused = false;
+      reframe('reset');
+    },
+    focus(id) {
+      selected = id;
+      focused = Boolean(id);
+      reframe(id ? 'focus' : 'reset');
+    },
+    reset() {
+      focused = false;
+      reframe('reset');
+    },
+  };
 }

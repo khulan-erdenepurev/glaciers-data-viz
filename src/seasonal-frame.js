@@ -4,7 +4,7 @@ import { viewRight } from './camera-framing.js';
 const elevation = { right: viewRight, up: new Vector3(0, 1, 0) };
 
 export function seasonalCubeY(slot, size, sign, amount) {
-  return sign * ((slot.y * 1.045 + 1) * amount - 0.5) * size;
+  return sign * ((slot.y + 1) * amount - 0.5) * size;
 }
 
 // Project the portion of each live cube that survives clipping at world y = 0.
@@ -24,8 +24,8 @@ export function seasonalExtent(slots, amounts, sign, size, { right, up }) {
     nearest = Math.min(nearest, depth - depthRadius + Math.max(0, y - size / 2) * up.y);
     farthest = Math.max(farthest, depth + depthRadius + (y + size / 2) * up.y);
   }
-  if (!Number.isFinite(nearest)) return { width: 0, height: 0, dock: 0 };
-  return { width, height: farthest - nearest, dock: -nearest };
+  if (!Number.isFinite(nearest)) return { width: 0, height: 0 };
+  return { width, height: Math.max(Math.abs(farthest), Math.abs(nearest)) };
 }
 
 export function seasonalFrame(slots, counts, signs, size, aspect, view = elevation) {
@@ -38,9 +38,4 @@ export function seasonalFrame(slots, counts, signs, size, aspect, view = elevati
   const extent = Math.max(...extents.map(({ width, height }, i) =>
     Math.max((Math.abs(offsets[i]) + width) / aspect, height)));
   return { center: new Vector3(), halfHeight: extent * 1.15 + size * 0.55, offsets };
-}
-
-export function seasonalDepthShift(extent, sign, depth, up) {
-  const projection = depth.dot(up);
-  return projection === 0 ? 0 : sign * extent.dock / projection;
 }

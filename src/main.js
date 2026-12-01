@@ -1,5 +1,6 @@
 import { mountAtlasNavigation } from './atlas-navigation.js';
 import './style.css';
+import { iceFaces, waterFaces } from './season-materials.js';
 import { createOrbit } from './orbit.js';
 import { loadCities, loadGlaciers } from './load.js';
 import { glaciers } from './data.js';
@@ -9,6 +10,10 @@ import { mountGeographicExplorer } from './geographic-explorer.js';
 import { mountWaterStory } from './water-story.js';
 
 import './atlas.css';
+import './geographic-explorer.css';
+
+document.documentElement.style.setProperty('--ice-cube', iceFaces[4]);
+document.documentElement.style.setProperty('--water-cube', waterFaces[4]);
 
 const status = document.querySelector('#status');
 

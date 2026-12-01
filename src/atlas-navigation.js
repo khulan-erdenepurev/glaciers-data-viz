@@ -1,74 +1,125 @@
 export function chapterProgress(tops, height) {
   const index = Math.max(0, tops.findLastIndex(top => top <= height * 0.4));
-  const progress = top => Math.max(0, Math.min(1, (height - top) / (height * 0.6)));
-  const ease = t => t * t * (3 - 2 * t);
-  return {
-    index,
-    fraction: progress(tops[index + 1] ?? Infinity),
-    map: ease(progress(tops[5])),
-    arena: ease(progress(tops[6])),
-  };
+  const fraction = Math.max(0, Math.min(1, (height - (tops[index + 1] ?? Infinity)) / (height * 0.6)));
+  const mapProgress = Math.max(0, Math.min(1, (height - tops[4]) / (height * 0.6)));
+  return { index, fraction, map: mapProgress ** 2 * (3 - 2 * mapProgress) };
 }
 
-// Scroll landmarks drive both native travel and direct links. All three stages stay mounted.
 export function mountAtlasNavigation(updateStory) {
   const nav = document.querySelector('.chapter-nav');
   const links = [...nav.querySelectorAll('a')];
-  const ids = links.map(link => link.hash.slice(1));
-  const stops = [...document.querySelectorAll('.story-step'), ...document.querySelectorAll('.atlas-stop')];
+  const steps = [...document.querySelectorAll('.story-step')];
+  const gateway = document.querySelector('#map-stop');
+  const stops = [...steps.slice(0, 4), gateway];
+  const ids = stops.map(stop => stop === gateway ? 'glacier-map' : stop.id);
   const layers = ['.story-stage', '#glacier-map', '#arena'].map(selector => document.querySelector(selector));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let destination, frame, active, previousMap;
   const controller = new AbortController();
   const options = { signal: controller.signal };
+  let destination, frame, active, workspace, mapVisible;
+
+  function setWorkspace(id) {
+    workspace = id;
+    document.documentElement.classList.toggle('atlas-workspace', Boolean(id));
+  }
+
+  function centerCurrentLink() {
+    const link = links.find(link => link.hash === '#' + active);
+    if (link) nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
+  }
 
   function update() {
     frame = 0;
-    const height = innerHeight;
     const tops = stops.map(stop => stop.getBoundingClientRect().top);
-    const {index, fraction, map, arena} = chapterProgress(tops,height);
-    updateStory(Math.min(4,index), fraction);
-    if (map !== previousMap) {
-      previousMap = map;
-      document.dispatchEvent(new CustomEvent('atlasmapentry', {detail:map}));
+    const { index, fraction, map } = chapterProgress(tops, innerHeight);
+    if (!workspace && index === 4 && (!destination || destination === 'glacier-map')) {
+      setWorkspace('glacier-map');
+      window.scrollTo({ top: scrollY + tops[4], behavior: 'instant' });
     }
-    [1-map, map*(1-arena), arena].forEach((alpha, i) => {
+
+    const chapter = workspace ?? ids[Math.min(3, index)];
+    const mapOpacity = workspace ? Number(workspace === 'glacier-map') : map;
+    const arena = Number(workspace === 'arena');
+    if (mapVisible !== (mapOpacity > 0)) {
+      mapVisible = mapOpacity > 0;
+      document.dispatchEvent(new CustomEvent('atlasmapvisibility', { detail: mapVisible }));
+    }
+    if (chapter === 'explorer') updateStory(4, 0);
+    else if (!workspace) updateStory(Math.min(3, index), index < 3 ? fraction : 0);
+    const interactive = chapter === 'glacier-map' ? 1 : arena ? 2 : 0;
+    [1 - mapOpacity - arena, mapOpacity, arena].forEach((opacity, i) => {
       const layer = layers[i];
-      layer.style.opacity = alpha;
-      layer.style.setProperty('--caption-visibility',Math.max(0, (alpha-.55)/.45));
-      layer.style.visibility = alpha > 0 ? 'visible' : 'hidden';
-      layer.style.transform = 'translateY(' + (i === 0 ? -18*map : i === 1 ? (1-map)*32-arena*18 : (1-arena)*32) + 'px)';
-      layer.inert = i !== (index < 5 ? 0 : index - 4);
+      layer.style.opacity = opacity;
+      layer.style.visibility = opacity > 0 ? 'visible' : 'hidden';
+      layer.style.transform = i === 1 && !workspace ? `translateY(${(1 - mapOpacity) * 24}px)` : '';
+      layer.inert = i !== interactive;
     });
-    if (index !== active) {
-      active = index;
-      links.forEach((link,i) => i === index ? link.setAttribute('aria-current','step') : link.removeAttribute('aria-current'));
-      nav.scrollLeft = links[index].offsetLeft - nav.clientWidth/2 + links[index].offsetWidth/2;
-      document.dispatchEvent(new CustomEvent('atlaschapter', {detail:ids[index]}));
+
+    if (chapter !== active) {
+      active = chapter;
+      links.forEach(link => {
+        if (link.hash === '#' + chapter) link.setAttribute('aria-current', 'step');
+        else link.removeAttribute('aria-current');
+      });
+      centerCurrentLink();
+      if (interactive === 0) layers[0].scrollTop = 0;
+      document.dispatchEvent(new CustomEvent('atlaschapter', { detail: chapter }));
     }
-    if (destination === index) destination = undefined;
-    if (destination === undefined && location.hash !== '#' + ids[index]) history.replaceState(null,'','#' + ids[index]);
+    if (destination === chapter && chapter === 'glacier-map') {
+      document.querySelector('#geographic-title').focus({ preventScroll: true });
+    }
+    if (destination === chapter) destination = undefined;
+    if (!destination && location.hash !== '#' + chapter) history.replaceState(null, '', '#' + chapter);
   }
-  function schedule() { if (!frame) frame = requestAnimationFrame(update); }
-  function go(id, smooth) {
+
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(update);
+  }
+
+  function go(id, smooth = false) {
     const index = ids.indexOf(id);
-    if (index < 0) return;
-    destination = index;
-    window.scrollTo({top:scrollY + stops[index].getBoundingClientRect().top, behavior:smooth && !reduced.matches ? 'smooth' : 'instant'});
+    if (index < 0 && id !== 'arena' && id !== 'explorer') return;
+    const departing = Boolean(workspace);
+    destination = id;
+    if (index < 0 || (id === 'glacier-map' && (departing || !smooth || reduced.matches))) {
+      setWorkspace(id);
+    } else {
+      setWorkspace(undefined);
+      window.scrollTo({
+        top: scrollY + stops[index].getBoundingClientRect().top,
+        behavior: smooth && !departing && !reduced.matches ? 'smooth' : 'instant',
+      });
+    }
     schedule();
   }
-  document.querySelector('.atlas-bar').addEventListener('click', event => {
-    const link = event.target.closest('a[href^="#"]');
+
+  document.addEventListener('click', event => {
+    const link = event.target.closest('.atlas-bar a[href^="#"], [data-atlas-link]');
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (location.hash !== link.hash) history.pushState(null,'',link.hash);
-    go(link.hash.slice(1),true);
-  },options);
-  window.addEventListener('popstate',()=>go(location.hash.slice(1),false),options);
-  for (const type of ['wheel','touchstart','pointerdown']) window.addEventListener(type,()=>{ destination=undefined; },{...options,passive:true});
-  window.addEventListener('scroll',schedule,{...options,passive:true});
-  window.addEventListener('resize',schedule,options);
-  go(location.hash.slice(1) || ids[0],false);
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+    go(link.hash.slice(1), true);
+    if (link.matches('[data-atlas-link]')) {
+      requestAnimationFrame(() => {
+        const heading = document.querySelector(link.hash === '#glacier-map' ? '#geographic-title' : '#chapter-title');
+        if (!heading.closest('[inert]')) heading.focus({ preventScroll: true });
+      });
+    }
+  }, options);
+  window.addEventListener('popstate', () => go(location.hash.slice(1) || ids[0]), options);
+  for (const type of ['wheel', 'touchstart', 'pointerdown']) {
+    window.addEventListener(type, () => { if (!workspace) destination = undefined; }, { ...options, passive: true });
+  }
+  window.addEventListener('scroll', schedule, { ...options, passive: true });
+  window.addEventListener('resize', () => {
+    centerCurrentLink();
+    schedule();
+  }, options);
+  go(location.hash.slice(1) || ids[0]);
   schedule();
-  if(import.meta.hot) import.meta.hot.dispose(()=>{controller.abort();cancelAnimationFrame(frame);});
+  if (import.meta.hot) import.meta.hot.dispose(() => {
+    controller.abort();
+    cancelAnimationFrame(frame);
+    document.documentElement.classList.remove('atlas-workspace');
+  });
 }

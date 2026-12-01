@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, EdgesGeometry, InstancedMesh, LineBasicMaterial, LineSegments,
+  BoxGeometry, DoubleSide, EdgesGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, InstancedMesh, LineBasicMaterial, LineSegments,
   Plane,
   Object3D, OrthographicCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
@@ -7,7 +7,7 @@ import { createPileSlots, maxCubesPerPile, quantifyVolume, advancePiles, pileIsS
 import { createSeasonMaterials, cubeFaceMaterials, addSeasonLights } from './season-materials.js';
 import { orbitView } from './orbit.js';
 import { createStoryContext } from './story-context.js';
-import { seasonalCubeY, seasonalDepthShift, seasonalExtent, seasonalFrame } from './seasonal-frame.js';
+import { seasonalCubeY, seasonalFrame } from './seasonal-frame.js';
 import { advanceTransitionCounts, scaleTransition } from './scale-transition.js';
 import { chapterFrame, chapterCameraAt, mixFrame, viewDirection } from './camera-framing.js';
 
@@ -36,6 +36,11 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     scene.add(pile);
     return pile;
   });
+  const datum = new Mesh(new PlaneGeometry().rotateX(-Math.PI / 2), new MeshBasicMaterial({
+    color: '#91b7c1', transparent: true, opacity: 0.3, depthWrite: false, side: DoubleSide,
+  }));
+  datum.visible = false;
+  scene.add(datum);
   addSeasonLights(scene);
   let seasonSigns = [1, -1];
   let seasonalFit;
@@ -155,6 +160,10 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       ? populationGap : populationGap * (1 - Math.exp(-elapsed / 85));
     surroundings.render(anchor, sceneSize, journey, displayedPopulation, contextVisibility && contextWidth > 0 ? contextVisibility : 0);
 
+    datum.visible = Boolean(seasonal || seasonalPose);
+    datum.material.opacity = 0.3 * (seasonalPose?.t ?? 1);
+    datum.scale.set(halfHeight * aspect * 1.65, 1, halfHeight * 0.7);
+    datum.rotation.y = Math.atan2(direction.x, direction.z);
     renderer.localClippingEnabled = Boolean(seasonal || seasonalPose);
     mesh.visible = !seasonal;
     for (const pile of seasonMeshes) pile.visible = Boolean(seasonal || seasonalPose);
@@ -198,17 +207,12 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
         pile.material[0].clippingPlanes[0].normal.y = sign;
         let count = 0;
         const values = piles[group];
-        // Keep the physical datum at y = 0. A depth-only offset brings the
-        // nearest projected edge to the on-screen zero line at this yaw.
-        const extent = seasonalExtent(slots, values, sign, size, view);
-        const depthShift = seasonalDepthShift(extent, sign, deckDepth, up);
         const length = typeof values === 'number' ? Math.ceil(values) : values.length;
         for (let index = 0; index < length; index++) {
           const amount = typeof values === 'number' ? Math.min(1, values - index) : values[index];
           if (amount <= 0) continue;
           const slot = slots[index];
           transform.position.set(slot.x * size * 1.045, seasonalCubeY(slot, size, sign, amount), slot.z * size * 1.045)
-            .addScaledVector(deckDepth, depthShift)
             .addScaledVector(right, seasonalFit.offsets[group]);
           transform.scale.setScalar(size);
           transform.updateMatrix();
@@ -425,6 +429,8 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       pile.material.forEach(material => material.dispose());
     });
     geometry.dispose();
+    datum.geometry.dispose();
+    datum.material.dispose();
     outline.geometry.dispose();
     outline.material.dispose();
     materials.forEach(material => material.dispose());

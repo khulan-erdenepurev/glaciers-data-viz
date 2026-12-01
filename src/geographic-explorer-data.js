@@ -38,7 +38,7 @@ export function mapSlotIndex(season, index) {
 export function mapCubePose(slot, sign, progress, fraction = 1) {
   const size = mapCubeSize * Math.cbrt(fraction);
   const radius = size / 2;
-  const base = slot.y * mapCubeSize * mapCubeSpacing;
+  const base = slot.y * mapCubeSize;
   // At rest the face nearest the plane is exactly at zero for the base layer.
   // The shader clips the part still on the other side of the plane as it grows.
   return {

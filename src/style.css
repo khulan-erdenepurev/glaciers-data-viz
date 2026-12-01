@@ -147,15 +147,15 @@ th { position: sticky; top: 0; background: #eee; }
 .story[data-chapter="explorer"] #chapter-context { display: none; }
 .story[data-chapter="explorer"] #cube-stage { height: clamp(16rem, 47svh, 33rem); }
 #season-axis {
-  pointer-events: none; position: absolute; inset: var(--season-zero, 50%) 0 auto; opacity: var(--season-progress, 1); border-top: 1.5px solid #476369;
+  pointer-events: none; position: absolute; inset: var(--season-zero, 50%) 0 auto; opacity: var(--season-progress, 1);
 }
-#season-axis span { position: absolute; left: .6rem; bottom: 0; color: #344c52; font-size: .8rem; }
+#season-axis span { position: absolute; left: .65rem; transform: translateY(-50%); padding: .18em .42em; color: var(--muted); font: .68rem var(--mono); background: var(--paper); border-radius: 3px; }
 #explorer-readings { font-variant-numeric: tabular-nums; }
 .season-readings { justify-content: space-between; padding: .55rem 0; }
 .season-readings h3 { margin: 0; display: flex; align-items: center; gap: .36rem; font-size: .9rem; }
 .season-readings i { width: .7rem; height: .7rem; border: 1px solid #748d93; }
-.ice-sample { background: #c4d7d9; }
-.water-sample { background: #49858b; }
+.ice-sample { background: var(--ice-cube); }
+.water-sample { background: var(--water-cube); }
 .season-readings strong { font-size: clamp(.95rem, 2.5vw, 1.3rem); }
 #explorer-scale, #year-coverage { margin: 0; color: #415053; font-size: .82rem; }
 .history { margin: .7rem 0; border-block: 1px solid #cad3d5; padding: .5rem 0; }
