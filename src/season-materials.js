@@ -7,8 +7,8 @@ export function cubeFaceMaterials(colors = waterFaces) {
   return colors.map(color => new MeshBasicMaterial({ color }));
 }
 
-export function createSeasonMaterials() {
-  return [cubeFaceMaterials(iceFaces), cubeFaceMaterials()];
+export function createSeasonMaterials(waterColors = waterFaces) {
+  return [cubeFaceMaterials(iceFaces), cubeFaceMaterials(waterColors)];
 }
 
 export function addSeasonLights(scene) {

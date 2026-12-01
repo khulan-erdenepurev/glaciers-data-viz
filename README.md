@@ -36,3 +36,16 @@ Screens 03–04 use the cleaned observations, comparison candidates and municipa
 Bern's 2025 figure is a reported municipal total. Zürich's 2025 estimate applies the 2023 rate to the 2025 population. Lausanne's 2025 figure estimates local retail deliveries using a rounded 55% allocation. These estimates are contextual volume comparisons with glacier loss. Basel and Genève remain selectable with municipality water volumes unavailable because their sources cover wider supply areas.
 
 Where a complete municipality month is available in the reference year, its dated reading takes priority. For the current eligible cities, Monthly means a derived average of the annual figure divided by 12. Basel's actual months and its incomplete 2025 sum remain in the normalized history with their original scope and completeness flags. They do not enter municipality comparisons.
+
+### Geographic Glacier Explorer
+
+Open `/#glacier-map` or use **06 Glacier map** in the story navigation. The 2024/25 overview places all five glaciers at their inventory locations. Drag horizontally or use the arrow keys while the map has keyboard focus to orbit, and select **Reset view** to return to the default. Expand **Seasonal and annual volumes** for the exact observations. The earlier glacier arena remains available separately at `/#arena`.
+
+The bundled [map asset](data/processed/swiss-glacier-map.json) contains the Swiss national territory (ICC `CH`) from [© swisstopo, swissBOUNDARIES3D, January 2026](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d-update-20260101) and the five label locations from [GLAMOS Swiss Glacier Inventory 2023, release 2026](https://doi.org/10.18750/inventory.sgi2023.r2026). The boundary is flattened and simplified at 500 m in CH1903+ / LV95 (EPSG:2056). The same local transform is applied to the border and the points. East maps to +X, north maps to −Z, and 10 km equals one scene unit. The transparent surface is the mathematical zero reference. Cube dimensions are exaggerated relative to the map so the signed volumes can be read. Each full cube represents 2 million m³ water equivalent, with fractions shown as proportionally smaller cubes.
+
+To regenerate the asset, extract the [official January 2026 LV95 GeoPackage](https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2026-01/swissboundaries3d_2026-01_2056_5728.gpkg.zip) and run the following with Python and the optional Shapely 2 and PyShp 3 packages. The web app uses the derived file locally and has no Python dependency.
+
+```sh
+python3 scripts/prepare-glacier-map.py /path/to/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg \
+  data/inventory_sgi2023_r2026/SGI_2023_locations.shp data/processed/swiss-glacier-map.json
+```

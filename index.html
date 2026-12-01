@@ -20,7 +20,8 @@
               <a href="#city">03 City</a>
               <a href="#comparison">04 Comparison</a>
               <a href="#explorer">05 Glacier explorer</a>
-              <a href="#arena">06 5-glacier arena</a>
+              <a href="#glacier-map">06 Glacier map</a>
+              <a href="#arena">Glacier arena</a>
             </nav>
             <h2 id="chapter-title" tabindex="-1"></h2>
           </header>
@@ -149,6 +150,43 @@
         </div>
       </div>
     </main>
+    <section id="glacier-map" class="geographic-explorer" aria-labelledby="geographic-title">
+      <header class="geographic-header">
+        <div>
+          <h2 id="geographic-title">06 · Glacier Explorer</h2>
+          <p>Switzerland · Hydrological year <span data-map-year>2024/25</span></p>
+        </div>
+        <div class="geographic-actions">
+          <span>Drag sideways to rotate</span>
+          <button type="button" data-map-reset disabled>Reset view</button>
+        </div>
+      </header>
+      <div class="geographic-stage">
+        <div class="geographic-labels" aria-hidden="true"><svg></svg></div>
+      </div>
+      <p data-map-fallback hidden>3D rendering is unavailable. The seasonal and annual volumes are available below.</p>
+      <ul class="geographic-key" aria-label="Map legend">
+        <li>Winter balance</li>
+        <li>Summer balance</li>
+        <li>Zero reference plane</li>
+      </ul>
+      <p>1 whole cube = <strong data-map-unit></strong> m³ water equivalent. Smaller cubes show the remainder. Cube dimensions are symbolic on the map.</p>
+      <details>
+        <summary>Seasonal and annual volumes</summary>
+        <div class="table-scroll">
+          <table>
+            <caption>Signed observations in m³ water equivalent</caption>
+            <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual</th><th scope="col">Area (km²)</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+      <p class="geographic-sources">
+        Boundary <a href="https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d">© swisstopo, swissBOUNDARIES3D (2026)</a> ·
+        Locations <a href="https://doi.org/10.18750/inventory.sgi2023.r2026">GLAMOS Swiss Glacier Inventory 2023 (release 2026)</a> ·
+        Balances <a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date mass balance (release 2025)</a>
+      </p>
+    </section>
     <section id="arena" class="arena" aria-labelledby="arena-title" hidden>
       <div class="arena-inner">
         <nav class="arena-nav" aria-label="Story chapters">
@@ -158,7 +196,8 @@
           <a href="#city">03 City</a>
           <a href="#comparison">04 City vs. glacier</a>
           <a href="#explorer">05 Seasonal</a>
-          <a href="#arena" aria-current="location">06 5-glacier arena</a>
+          <a href="#glacier-map">06 Glacier map</a>
+          <a href="#arena" aria-current="location">Glacier arena</a>
         </nav>
         <header class="arena-header">
           <p class="arena-kicker" id="arena-kicker"></p>

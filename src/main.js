@@ -4,6 +4,7 @@ import { loadCities, loadGlaciers } from './load.js';
 import { glaciers } from './data.js';
 import { arenaGlaciers } from './arena-data.js';
 import { mountGlacierArena } from './glacier-arena.js';
+import { mountGeographicExplorer } from './geographic-explorer.js';
 import { mountWaterStory } from './water-story.js';
 
 const status = document.querySelector('#status');
@@ -14,6 +15,7 @@ try {
   const orbit = createOrbit();
   mountWaterStory(cities, observations, orbit);
   mountGlacierArena(document.querySelector('#arena'), arenaRecords, orbit);
+  mountGeographicExplorer(document.querySelector('#glacier-map'), observations);
 } catch (error) {
   status.textContent = `Data could not be loaded. ${error.message}`;
 }

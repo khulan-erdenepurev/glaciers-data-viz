@@ -1,0 +1,58 @@
+.geographic-explorer {
+  max-width: 74rem;
+  margin: 0 auto 2.25rem;
+  padding: 0 1rem;
+}
+.geographic-explorer [hidden] { display: none; }
+.geographic-header, .geographic-actions, .geographic-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .85rem;
+}
+.geographic-header { justify-content: space-between; margin-bottom: .65rem; }
+.geographic-header h2, .geographic-header p { margin: 0; }
+.geographic-actions button { font: inherit; cursor: pointer; }
+.geographic-actions span, .geographic-key, .geographic-sources { color: #4e5e61; font-size: .86rem; }
+.geographic-stage {
+  position: relative;
+  isolation: isolate;
+  height: clamp(24rem, 66svh, 42rem);
+  overflow: hidden;
+  background: #edf0f0;
+  border: 1px solid #ced8d9;
+}
+.geographic-stage canvas, .geographic-labels, .geographic-labels svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.geographic-labels span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 38%;
+  padding: .18rem .46rem;
+  border: 1px solid #c4d0d0;
+  border-radius: .3rem;
+  background: #f8faf9;
+  color: #263e43;
+  font-size: clamp(.65rem, 1.35vw, .85rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.geographic-labels :is(line, circle) { stroke: #668187; }
+.geographic-labels circle { fill: #f8faf9; }
+.geographic-key { padding: 0; list-style: none; }
+.geographic-key li { display: flex; align-items: center; gap: .35rem; }
+.geographic-key li::before { content: ''; width: .7rem; height: .7rem; border: 1px solid #809497; }
+.geographic-key li:first-child::before { background: #e3eeee; }
+.geographic-key li:nth-child(2)::before { background: #4e83a4; border-color: #4e83a4; }
+.geographic-key li:nth-child(3)::before { height: 0; border-width: 1px 0 0; }
+.geographic-explorer details { font-size: .88rem; }
+.geographic-explorer details th { position: static; background: transparent; }
+.geographic-explorer tbody th { text-align: left; }
+.geographic-explorer td { white-space: nowrap; }
+.geographic-sources { margin: .75rem 0 0; }
