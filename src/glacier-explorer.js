@@ -114,7 +114,37 @@ export function mountGlacierExplorer({ get, observations, cities, scene, signal,
     const found = records.find(r => r.year === endYear);
     if (found && found !== record) showYear(found);
   }
-  timeline.node().addEventListener('click', selectAtPointer, { signal });
+  const plot = timeline.node(), play = get('season-play');
+  let timer;
+  function pause() {
+    clearInterval(timer);
+    timer = undefined;
+    play.textContent = 'Play observations';
+  }
+  play.addEventListener('click', () => {
+    if (timer) return pause();
+    if (record === records.at(-1)) showYear(records[0]);
+    play.textContent = 'Pause';
+    timer = setInterval(() => {
+      showYear(records[year.selectedIndex + 1]);
+      if (record === records.at(-1)) pause();
+    }, 650);
+  }, {signal});
+  for (const control of [glacier, year, get('year-back'), get('year-forward')]) {
+    control.addEventListener('click', pause, {signal});
+    control.addEventListener('change', pause, {signal});
+  }
+  document.addEventListener('atlaschapter',event=>{ if(event.detail!=='explorer') pause(); },{signal});
+  signal.addEventListener('abort',pause,{once:true});
+  plot.addEventListener('pointerdown', event => {
+    pause();
+    plot.setPointerCapture(event.pointerId);
+    selectAtPointer(event);
+  },{signal});
+  plot.addEventListener('pointermove', event => {
+    if(plot.hasPointerCapture(event.pointerId)) selectAtPointer(event);
+  },{signal});
+  plot.addEventListener('click',selectAtPointer,{signal});
   return {
     preview(glacierId) {
       const { winter, summer } = seasonalBalance(nearestObservation(byGlacier.get(glacierId), selectedYear));

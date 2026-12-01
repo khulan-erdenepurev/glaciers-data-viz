@@ -7,23 +7,23 @@
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
-    <main>
-      <h1>Swiss glaciers and urban water use</h1>
-      <p id="status" role="status">Loading source data…</p>
-      <p><a href="./overview.html">Open the glacier data overview</a></p>
-      <div id="story" class="story" hidden>
-        <div class="story-stage">
-          <header class="chapter-header">
-            <nav class="chapter-nav" aria-label="Story chapters">
+    <header class="atlas-bar"><a class="atlas-name" href="#individual">Glacier Atlas</a><nav class="chapter-nav" aria-label="Story chapters">
               <a href="#individual">01 Individual</a>
               <a href="#apartment">02 Apartment</a>
-              <a href="#city">03 City</a>
+              <a href="#city">03 Zürich</a>
               <a href="#comparison">04 Comparison</a>
-              <a href="#explorer">05 Glacier explorer</a>
+              <a href="#explorer">05 Seasonal</a>
               <a href="#glacier-map">06 Glacier map</a>
               <a href="#arena">Glacier arena</a>
-            </nav>
-            <h2 id="chapter-title" tabindex="-1"></h2>
+            </nav><a class="data-link" href="./overview.html">Data ↗</a></header>
+    <main>
+      <h1 class="visually-hidden">Swiss glacier and water atlas</h1>
+      <p id="status" role="status">Loading observations…</p>
+      <div id="story" class="story" hidden>
+        <div class="story-stage">
+          <header class="chapter-header"><span class="chapter-index"></span>
+
+            <h2 id="chapter-title" tabindex="-1"></h2><p id="chapter-lead"></p>
           </header>
           <div class="explorer-heading-slot">
             <section id="explorer-heading" class="explorer-heading" hidden aria-label="Glacier and hydrological year">
@@ -77,7 +77,7 @@
             </div>
             <p id="explorer-scale"></p>
             <figure class="history">
-              <figcaption><strong>Annual balance through time</strong><span>mm water equivalent</span></figcaption>
+              <figcaption><strong>Annual balance through time</strong><span>mm water equivalent</span><button id="season-play" type="button">Play observations</button></figcaption>
               <svg id="explorer-timeline" viewBox="0 0 820 98" role="img" aria-label="Annual balance by observation end year"></svg>
               <p id="year-coverage"></p>
             </figure>
@@ -96,7 +96,7 @@
               <a id="explorer-water-source">Municipal water source</a>
             </details>
           </section>
-          <div id="comparison-labels" hidden>
+          <div class="story-inspector"><div id="comparison-labels" hidden>
             <div class="comparison-city-headings">
               <span id="individual-consumption-label" hidden>One Zürich resident · consumption</span>
               <button type="button" id="comparison-city-heading" title="Scroll sideways or click to change city">
@@ -141,6 +141,7 @@
             <p id="cube-scale-note"></p>
           </div>
         </div>
+        </div>
         <div class="story-track" aria-hidden="true">
           <div class="story-step" id="individual"></div>
           <div class="story-step" id="apartment"></div>
@@ -150,21 +151,22 @@
         </div>
       </div>
     </main>
-    <section id="glacier-map" class="geographic-explorer" aria-labelledby="geographic-title">
+    <div id="map-stop" class="atlas-stop"></div><section id="glacier-map" class="geographic-explorer" aria-labelledby="geographic-title">
       <header class="geographic-header">
         <div>
-          <h2 id="geographic-title">06 · Glacier Explorer</h2>
+          <span class="chapter-index">06 / Spatial atlas</span><h2 id="geographic-title">Glacier Explorer</h2>
           <p>Switzerland · Hydrological year <span data-map-year>2024/25</span></p>
         </div>
         <div class="geographic-actions">
-          <span>Drag sideways to rotate</span>
+          <button type="button" data-map-overview hidden>← All glaciers</button><button type="button" data-map-expand>Expand view</button><button type="button" data-map-full>Full screen</button>
           <button type="button" data-map-reset disabled>Reset view</button>
         </div>
       </header>
       <div class="geographic-stage">
         <div class="geographic-labels" aria-hidden="true"><svg></svg></div>
       </div>
-      <p data-map-fallback hidden>3D rendering is unavailable. The seasonal and annual volumes are available below.</p>
+      <div class="map-time"><button data-play type="button">Play history</button><label>End year <output data-end></output></label><div class="history-control"><div class="map-coverage" aria-hidden="true"></div><input type="range" step="1" aria-label="Historical end year"><div class="history-scale"><span data-first></span><span>Glaciers observed per year · 0–5</span><span data-last></span></div></div></div>
+      <p class="map-reading" aria-live="polite"></p><p data-map-fallback hidden>3D rendering is unavailable. The seasonal and annual volumes are available below.</p>
       <ul class="geographic-key" aria-label="Map legend">
         <li>Winter balance</li>
         <li>Summer balance</li>
@@ -187,25 +189,16 @@
         Balances <a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date mass balance (release 2025)</a>
       </p>
     </section>
-    <section id="arena" class="arena" aria-labelledby="arena-title" hidden>
+    <div id="arena-stop" class="atlas-stop"></div><section id="arena" class="arena" aria-labelledby="arena-title" hidden>
       <div class="arena-inner">
-        <nav class="arena-nav" aria-label="Story chapters">
-          <a href="#individual">Swiss glaciers &amp; urban water</a>
-          <a href="#individual">01 Individual</a>
-          <a href="#apartment">02 Building</a>
-          <a href="#city">03 City</a>
-          <a href="#comparison">04 City vs. glacier</a>
-          <a href="#explorer">05 Seasonal</a>
-          <a href="#glacier-map">06 Glacier map</a>
-          <a href="#arena" aria-current="location">Glacier arena</a>
-        </nav>
+
         <header class="arena-header">
-          <p class="arena-kicker" id="arena-kicker"></p>
+          <p class="chapter-index" id="arena-kicker"></p>
           <h2 id="arena-title" tabindex="-1">06 · Five iconic Swiss glaciers</h2>
           <p>Winter accumulation and summer mass loss · <span id="arena-year-caption"></span></p>
         </header>
         <div class="arena-tools">
-          <div class="orbit-controls"><span>Drag sideways to rotate</span> <button id="arena-reset-orbit" type="button">Reset view</button></div>
+          <div class="orbit-controls"><button type="button" id="arena-engage" aria-pressed="false">Explore in 3D</button> <button id="arena-reset-orbit" type="button">Reset view</button></div>
           <div class="arena-year" role="group" aria-label="Hydrological year">
             <button type="button" id="arena-earlier" aria-label="Previous hydrological year">‹</button>
             <select id="arena-year" aria-label="Hydrological year"></select>

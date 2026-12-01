@@ -49,3 +49,9 @@ To regenerate the asset, extract the [official January 2026 LV95 GeoPackage](htt
 python3 scripts/prepare-glacier-map.py /path/to/swissBOUNDARIES3D_1_5_LV95_LN02.gpkg \
   data/inventory_sgi2023_r2026/SGI_2023_locations.shp data/processed/swiss-glacier-map.json
 ```
+
+### Integrated atlas
+
+The seven navigation stops share a viewport. Scroll through the guided chapters or select a chapter in the header. Each chapter has a shareable hash URL. Screen 05 supports dragging the historical chart and playing observed years. The map timeline advances in calendar years and shows coverage for each year. Click a formation or its name to focus, and choose **All glaciers** to restore the overview. Expanded and full-screen views retain the active map selection, year and camera.
+
+Choose **Explore in 3D** in the arena to enable drag rotation, wheel or pinch zoom, and keyboard controls (arrows and +/−). **Reset view** restores the initial projection. **Return to page** or Escape releases the camera for ordinary scrolling.

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, Color, EdgesGeometry, InstancedMesh, LineBasicMaterial, LineSegments,
+  BoxGeometry, EdgesGeometry, InstancedMesh, LineBasicMaterial, LineSegments,
   Plane,
   Object3D, OrthographicCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
@@ -12,13 +12,13 @@ import { advanceTransitionCounts, scaleTransition } from './scale-transition.js'
 import { chapterFrame, chapterCameraAt, mixFrame, viewDirection } from './camera-framing.js';
 
 export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, orbit } = {}) {
-  const renderer = new WebGLRenderer({ antialias: true });
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   container.append(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
 
   const scene = new Scene();
-  scene.background = new Color('#eeeeee');
+
   const surroundings = createStoryContext(scene);
   const camera = new OrthographicCamera(-5, 5, 3, -3, 0.1, 2000);
   const geometry = new BoxGeometry();

@@ -26,7 +26,7 @@ export function mountWaterStory(cities, observations, orbit) {
   const story = document.querySelector('#story');
   const get = id => story.querySelector(`#${id}`);
   const steps = Array.from(story.querySelectorAll('.story-step'));
-  const links = Array.from(story.querySelectorAll('.chapter-nav a'));
+
   const contexts = ['individual-context', 'apartment-context', 'city-context'].map(get);
   const subjectControls = get('subject-controls');
   const periodControls = get('period-controls');
@@ -52,7 +52,6 @@ export function mountWaterStory(cities, observations, orbit) {
   let residents = 40;
   let city = zurich;
   let scene;
-  let scrollFrame;
   let transition;
 
   const selectedConsumption = (municipality = city) => cityConsumption(municipality, sharedDays === 30 ? 'monthly' : 'annual');
@@ -89,12 +88,6 @@ export function mountWaterStory(cities, observations, orbit) {
       sharedDays = periodName === 'annual' ? 365 : 30;
     },
   });
-  // Let the last, taller chapter scroll naturally to its timeline and source details.
-  const stageHeight = new ResizeObserver(([entry]) => {
-    if (chapter === 4) steps[4].style.minHeight = `max(100svh, ${Math.ceil(entry.target.offsetHeight)}px)`;
-  });
-  stageHeight.observe(story.querySelector('.story-stage'));
-
   function comparisonState(municipality = city) {
     const record = comparisonRecords.find(row => row.glacierId === glacier.id);
     const loss = glacierLoss(record);
@@ -244,11 +237,15 @@ export function mountWaterStory(cities, observations, orbit) {
     if (chapter === 2 && index === 3) city = zurich;
     chapter = index;
     story.dataset.chapter = steps[index].id;
-    get('chapter-title').textContent = `0${index + 1} · ${titles[index]}`;
-    links.forEach((link, i) => {
-      if (i === index) link.setAttribute('aria-current', 'step');
-      else link.removeAttribute('aria-current');
-    });
+    get('chapter-title').textContent = titles[index];
+    story.querySelector('.chapter-index').textContent = '0' + (index+1) + (index < 4 ? ' / Water use and scale' : ' / Seasonal record');
+    get('chapter-lead').textContent = [
+      'How much water does one Zürich resident use?',
+      'Each floor adds ten residents to the building’s water use.',
+      'The city estimate applies the per-resident rate to Zürich’s population.',
+      'Compare a municipality’s water use with a glacier’s net annual loss.',
+      'Follow winter accumulation and summer loss through the observed years.'
+    ][index];
     contexts.forEach((context, i) => { context.hidden = i !== index; });
     const exploring = index === 4;
     get('explorer-heading').hidden = !exploring;
@@ -281,13 +278,7 @@ export function mountWaterStory(cities, observations, orbit) {
     update();
   }
 
-  function syncScroll() {
-    let index = 0;
-    const threshold = window.innerHeight * 0.4;
-    steps.forEach((step, i) => { if (step.getBoundingClientRect().top <= threshold) index = i; });
-    const travel = window.innerHeight * 0.6;
-    const nextTop = steps[index + 1]?.getBoundingClientRect().top ?? Infinity;
-    const fraction = 1 - (nextTop - threshold) / travel;
+  function syncScroll(index, fraction) {
     const previous = transition;
     transition = index < 4 && fraction > 0 && fraction < 1 ? { fromIndex: index, fraction } : undefined;
 
@@ -301,11 +292,6 @@ export function mountWaterStory(cities, observations, orbit) {
     else if (transition) drawTransition(transition);
     else if (previous?.fromIndex >= 2) update();
     else if (previous) get('cube-scale-note').textContent = index === 2 ? cityScaleNote : '';
-  }
-
-  function scheduleScroll() {
-    cancelAnimationFrame(scrollFrame);
-    scrollFrame = requestAnimationFrame(syncScroll);
   }
 
   subject.addEventListener('change', () => {
@@ -382,16 +368,13 @@ export function mountWaterStory(cities, observations, orbit) {
     }, { passive: false, signal });
   }
 
-  window.addEventListener('scroll', scheduleScroll, { passive: true, signal });
-  window.addEventListener('resize', scheduleScroll, { signal });
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
       controller.abort();
-      cancelAnimationFrame(scrollFrame);
-      stageHeight.disconnect();
+
       scene?.dispose();
     });
   }
-  steps.find(step => '#' + step.id === location.hash)?.scrollIntoView();
-  syncScroll();
+
+  return syncScroll;
 }

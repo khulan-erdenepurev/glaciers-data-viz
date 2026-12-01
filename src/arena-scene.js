@@ -1,13 +1,13 @@
 import { BoxGeometry, InstancedMesh, Object3D, OrthographicCamera, Plane, Scene, Vector3, WebGLRenderer } from 'three';
 import { createPileSlots, retargetPile, pileIsSettled } from './cube-layout.js';
-import { orbitView } from './orbit.js';
-import { framingEnvelope, viewDirection, viewUp } from './camera-framing.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { framingEnvelope, viewDirection, viewRight, viewUp } from './camera-framing.js';
 import { addSeasonLights, createSeasonMaterials } from './season-materials.js';
 
 const spacing = 1.035;
-const radius = axis => (Math.abs(axis.x) + Math.abs(axis.y) + Math.abs(axis.z)) / 2;
 
-export function createArenaScene(host, capacity, columnCount, orbit) {
+
+export function createArenaScene(host, capacity, columnCount) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.localClippingEnabled = true;
@@ -24,29 +24,35 @@ export function createArenaScene(host, capacity, columnCount, orbit) {
   const slots = layoutSlots.map(({ x, y, z }) => new Vector3(x, y, z).multiplyScalar(spacing));
   const { radius: width, top } = framingEnvelope(layoutSlots, capacity, 1);
   const height = top * viewUp.y + 2 * width * Math.hypot(viewUp.x, viewUp.z);
-  let view, verticalRadius;
-
-  function fitView() {
-    view = orbitView(viewDirection, orbit.angle);
-    camera.position.copy(view.direction).multiplyScalar(100);
-    camera.lookAt(0, 0, 0);
-    verticalRadius = radius(view.up);
-  }
-
-  function dockFor(count, sign) {
-    let dock = -Infinity;
-    for (const position of slots.slice(0, count)) {
-      const depth = position.x * view.up.x + position.z * view.up.z;
-      dock = Math.max(dock, verticalRadius - position.y * view.up.y - sign * depth);
-    }
-    return dock;
-  }
-
-  fitView();
+  camera.position.copy(viewDirection).multiplyScalar(200);
+  const controls = new OrbitControls(camera,renderer.domElement);
+  controls.enabled = false;
+  controls.enablePan = false;
+  controls.rotateSpeed = .65;
+  controls.minPolarAngle = .06;
+  controls.maxPolarAngle = Math.PI - .06;
+  renderer.domElement.tabIndex = -1;
+  renderer.domElement.setAttribute('aria-label','Arena camera. Arrow keys rotate, plus and minus zoom. Escape returns to page navigation.');
+  renderer.domElement.removeAttribute('aria-hidden');
+  renderer.domElement.addEventListener('keydown',event => {
+    if (!controls.enabled) return;
+    const keys = {
+      ArrowLeft: () => controls.rotateLeft(.15), ArrowRight: () => controls.rotateLeft(-.15),
+      ArrowUp: () => controls.rotateUp(.15), ArrowDown: () => controls.rotateUp(-.15),
+      '+': () => controls.dollyIn(1.15), '-': () => controls.dollyOut(1.15)
+    };
+    if (keys[event.key]) {event.preventDefault(); keys[event.key](); controls.update();}
+  });
+  controls.minZoom = .45;
+  controls.maxZoom = 5;
+  controls.zoomSpeed = .75;
+  controls.update();
+  controls.saveState();
+  const markers = new Map();
   // Opposite clipping planes keep emerging cubes on their signed side of zero.
   const materials = createSeasonMaterials();
   const meshes = materials.map(material => [1, -1].map(sign => {
-    const clippingPlanes = [new Plane(view.up.clone().multiplyScalar(sign), 0)];
+    const clippingPlanes = [new Plane(new Vector3(0,sign,0), 0)];
     const side = material.map(face => {
       const meshFace = face.clone();
       meshFace.clippingPlanes = clippingPlanes;
@@ -74,15 +80,26 @@ export function createArenaScene(host, capacity, columnCount, orbit) {
     const targetHeight = Math.max(height * 1.08, width * columns / (aspect * (duel ? 0.55 : 0.89)));
     const mix = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 95);
     halfHeight = halfHeight === undefined ? targetHeight : halfHeight + (targetHeight - halfHeight) * mix;
-    camera.left = -halfHeight * aspect;
-    camera.right = halfHeight * aspect;
-    camera.top = halfHeight;
-    camera.bottom = -halfHeight;
+    const span = 2 * halfHeight * aspect;
+    camera.updateMatrixWorld();
+    const vertical = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const columnExtent = span * (columns - 1) / (2 * columns);
+    const projectedHeight = columnExtent * Math.abs(vertical.dot(viewRight)) +
+      width * Math.hypot(vertical.x, vertical.z) + (top + 1) * Math.abs(vertical.y);
+    const fit = Math.max(halfHeight, projectedHeight * 1.06);
+    camera.left = -fit * aspect;
+    camera.right = fit * aspect;
+    camera.top = fit;
+    camera.bottom = -fit;
     camera.updateProjectionMatrix();
 
-    const { right, up } = view;
-    meshes.forEach(pair => pair.forEach((mesh, side) =>
-      mesh.material[0].clippingPlanes[0].normal.copy(up).multiplyScalar(side ? -1 : 1)));
+    for (const {position,label} of markers.values()) {
+      const point = viewRight.clone().multiplyScalar((position-.5)*span);
+      point.y = top + 1;
+      point.project(camera);
+      label.style.left = ((point.x+1)*50)+'%';
+      label.style.top = ((1-point.y)*50)+'%';
+    }
     const counts = [[0, 0], [0, 0]];
     let moving = Math.abs(halfHeight - targetHeight) > 0.005;
     for (const [key, pile] of piles) {
@@ -97,17 +114,11 @@ export function createArenaScene(host, capacity, columnCount, orbit) {
       const side = Number(pile.sign < 0);
       const mesh = meshes[pile.season][side];
       const offset = (pile.position - 0.5) * 2 * halfHeight * aspect;
-      const dock = pile.dock + (pile.targetDock - pile.dock) * mix;
-      pile.dock = dock;
-      moving ||= Math.abs(dock - pile.targetDock) > 0.005;
       pile.progress.forEach((amount, index) => {
         if (amount <= 0) return;
         transform.position.copy(slots[index]);
-        transform.position.y *= pile.sign;
-        const signedHeight = transform.position.dot(up);
-        const emergence = (verticalRadius + pile.sign * signedHeight + dock) * amount - verticalRadius;
-        transform.position.addScaledVector(up, pile.sign * emergence - signedHeight);
-        transform.position.addScaledVector(right, offset);
+        transform.position.y = pile.sign * ((transform.position.y + 1) * amount - .5);
+        transform.position.addScaledVector(viewRight, offset);
         transform.updateMatrix();
         mesh.setMatrixAt(counts[pile.season][side]++, transform.matrix);
       });
@@ -117,6 +128,7 @@ export function createArenaScene(host, capacity, columnCount, orbit) {
       mesh.instanceMatrix.needsUpdate = true;
     }));
     renderer.domElement.dataset.activeCubes = counts.flat().reduce((sum, count) => sum + count, 0);
+    renderer.domElement.dataset.view = [camera.position.x,camera.position.y,camera.position.z,camera.zoom].map(v=>v.toFixed(3)).join(',');
     renderer.render(scene, camera);
     return moving;
   }
@@ -144,32 +156,33 @@ export function createArenaScene(host, capacity, columnCount, orbit) {
 
   function show(items) {
     columns = items.length;
+    for (const {label} of markers.values()) label.remove();
+    markers.clear();
     for (const pile of piles.values()) pile.target = 0;
     items.forEach(({ id, winter, summer }, column) => {
-      const position = (column + (columns === 2 ? 0.68 : 0.5)) / columns;
+      const position = (column + .5) / columns;
+      const label = document.createElement('span');
+      label.className = 'arena-world-label';
+      label.textContent = items[column].name;
+      label.dataset.number = column + 1;
+      host.append(label);
+      markers.set(id,{position,label});
       [winter, summer].forEach(({ count, sign }, season) => {
         if (!count) return;
         const key = `${id}/${season}/${sign}`;
-        const targetDock = dockFor(count, sign);
-        const pile = piles.get(key) ?? { season, sign, progress: [], position, dock: targetDock };
-        Object.assign(pile, { target: count, destination: position, targetDock });
+
+        const pile = piles.get(key) ?? { season, sign, progress: [], position };
+        Object.assign(pile, { target: count, destination: position });
         piles.set(key, pile);
       });
     });
     animate();
   }
 
-  const unsubscribe = orbit.subscribe(() => {
-    fitView();
-    for (const pile of piles.values()) {
-      const count = pile.target || pile.progress.length;
-      if (count) pile.dock = pile.targetDock = dockFor(count, pile.sign);
-    }
-    animate();
-  });
-
+  controls.addEventListener('change',animate);
   function dispose() {
-    unsubscribe();
+    controls.dispose();
+    for (const {label} of markers.values()) label.remove();
     observer.disconnect();
     cancelAnimationFrame(frame);
     geometry.dispose();
@@ -178,5 +191,5 @@ export function createArenaScene(host, capacity, columnCount, orbit) {
     renderer.dispose();
     renderer.domElement.remove();
   }
-  return { show, dispose };
+  return { show, dispose, engage(active) { controls.enabled = active; renderer.domElement.tabIndex = active ? 0 : -1; if (active) renderer.domElement.focus({preventScroll:true}); }, reset() { controls.reset(); animate(); } };
 }

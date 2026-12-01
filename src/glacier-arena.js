@@ -1,4 +1,3 @@
-import { bindOrbit } from './orbit.js';
 import { arenaGlaciers, arenaModes, arenaCubeCapacity, arenaHistory, encodeGlacier, hydrologicalYear } from './arena-data.js';
 import { createArenaScene } from './arena-scene.js';
 import './arena.css';
@@ -18,7 +17,7 @@ function wheelStep(control, step, signal) {
   }, { passive: false, signal });
 }
 
-export function mountGlacierArena(root, records, orbit) {
+export function mountGlacierArena(root, records) {
   const controller = new AbortController();
   const { signal } = controller;
   const get = selector => root.querySelector(selector);
@@ -66,7 +65,7 @@ export function mountGlacierArena(root, records, orbit) {
       ? arenaGlaciers[1].id : arenaGlaciers[0].id))];
     render();
     scroller.scrollLeft = 0;
-    root.scrollIntoView({ block: 'start' });
+    root.scrollTop = 0;
     title.focus({ preventScroll: true });
   }
 
@@ -123,8 +122,8 @@ export function mountGlacierArena(root, records, orbit) {
   function render() {
     const items = duel || arenaGlaciers;
     root.dataset.view = duel ? 'duel' : 'arena';
-    title.textContent = duel ? 'Two glaciers. One honest scale.' : '06 · Five iconic Swiss glaciers';
-    get('#arena-kicker').textContent = duel ? '06 / Comparative duel' : '06 / 5-glacier arena';
+    title.textContent = duel ? 'Glacier duel' : 'Glacier arena';
+    get('#arena-kicker').textContent = duel ? '07 / Paired observations' : '07 / Comparative observations';
     get('#arena-scroll-note').textContent = duel ? 'Scroll sideways to view both glaciers ↔' : 'Scroll sideways to view all glaciers ↔';
     get('#arena-year-caption').textContent = hydrologicalYear(year);
     yearControl.value = year;
@@ -152,7 +151,7 @@ export function mountGlacierArena(root, records, orbit) {
       const { winter, summer } = encoded;
       note.textContent = record ? `${winter.count} ice / ${summer.count} water` : 'No observation for this year';
       note.title = record ? `Below one cube · ice ${number.format(winter.remainder)} / water ${number.format(summer.remainder)} ${arenaModes[mode].label}` : '';
-      return { id: glacier.id, winter, summer };
+      return { id: glacier.id, name: glacier.name, winter, summer };
     });
     const { unit, label } = arenaModes[mode];
     get('#arena-zero-label').textContent = duel ? '0 / equilibrium' : '0';
@@ -185,7 +184,7 @@ export function mountGlacierArena(root, records, orbit) {
   back.addEventListener('click', () => {
     duel = null;
     render();
-    root.scrollIntoView({ block: 'start' });
+    root.scrollTop = 0;
     scroller.scrollLeft = scrollBeforeDuel;
     columns.querySelector(`[data-inspect="${inspected}"]`)?.focus({ preventScroll: true });
   }, { signal });
@@ -196,11 +195,22 @@ export function mountGlacierArena(root, records, orbit) {
     if (!entry.isIntersecting) return;
     observer.disconnect();
     try {
-      scene = createArenaScene(get('.arena-cubes'), arenaCubeCapacity(records), arenaGlaciers.length, orbit);
+      scene = createArenaScene(get('.arena-cubes'), arenaCubeCapacity(records), arenaGlaciers.length);
       const plot = get('.arena-plot');
-      bindOrbit(plot, orbit, get('#arena-reset-orbit'), signal);
+      const engage = get('#arena-engage');
+      function setEngaged(active) {
+        root.toggleAttribute('data-orbiting',active);
+        scene.engage(active);
+        engage.textContent = active ? 'Return to page' : 'Explore in 3D';
+        engage.setAttribute('aria-pressed',String(active));
+        if (!active) scene.reset();
+      }
+      engage.addEventListener('click',()=>setEngaged(!root.hasAttribute('data-orbiting')),{signal});
+      get('#arena-reset-orbit').addEventListener('click',()=>scene.reset(),{signal});
+      document.addEventListener('keydown',event=>{if(event.key==='Escape' && root.hasAttribute('data-orbiting')) setEngaged(false);},{signal});
+      document.addEventListener('atlaschapter',event=>{if(event.detail!=='arena' && root.hasAttribute('data-orbiting')) setEngaged(false);},{signal});
       plot.addEventListener('click', event => {
-        if (duel) return;
+        if (duel || root.hasAttribute('data-orbiting')) return;
         const bounds = plot.getBoundingClientRect();
         const glacier = arenaGlaciers[Math.floor((event.clientX - bounds.left) / bounds.width * arenaGlaciers.length)];
         if (glacier) inspect(glacier);
@@ -212,7 +222,7 @@ export function mountGlacierArena(root, records, orbit) {
     }
   });
   observer.observe(root);
-  if (location.hash === '#arena') root.scrollIntoView();
+
   if (import.meta.hot) import.meta.hot.dispose(() => {
     observer.disconnect();
     controller.abort();

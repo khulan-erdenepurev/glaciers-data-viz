@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferGeometry, DoubleSide, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
+  Color, Raycaster, Vector2, BoxGeometry, BufferGeometry, DoubleSide, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
   Object3D, OrthographicCamera, Path, Plane, Scene, Shape, ShapeGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { framingEnvelope } from './camera-framing.js';
@@ -72,6 +72,10 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
   }));
   const piles = new Map();
   let formations = [];
+  let selected = null, zoom = 1, entrance = 1, entryId;
+  const target = new Vector3(), desiredTarget = new Vector3();
+  const tint = new Color(), picker = new Raycaster();
+  const owners = new Map(meshes.flat().map(mesh => [mesh, []]));
   let width = 0, height = 0;
   let frame, previous;
 
@@ -85,8 +89,18 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
     const vertical = Math.max(boundaryRadius * depthScale, pileRadius * depthScale + stackBounds.top * up.y);
     const aspect = width / height;
     const halfHeight = Math.max(horizontal / (aspect * 0.93), vertical / 0.92);
-    camera.position.copy(direction).multiplyScalar(60);
-    camera.lookAt(0, 0, 0);
+    const focused = formations.find(item => item.id === selected);
+    const entryGlacier = formations.find(item => item.id === entryId);
+    const goalZoom = (focused ? 3.1 : 1) + 1.6 * (1 - entrance);
+    const blend = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 160);
+    desiredTarget.set(0,0,0);
+    if (focused) desiredTarget.copy(focused.position);
+    else if (entryGlacier) desiredTarget.copy(entryGlacier.position).multiplyScalar(1-entrance);
+    target.lerp(desiredTarget, blend);
+    zoom += (goalZoom - zoom) * blend;
+    camera.zoom = zoom;
+    camera.position.copy(direction).multiplyScalar(60).add(target);
+    camera.lookAt(target);
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
     camera.top = halfHeight;
@@ -96,7 +110,7 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
 
     meshes.flat().forEach(mesh => { mesh.count = 0; });
     const tops = new Map();
-    let moving = false;
+    let moving = Math.abs(zoom-goalZoom) > .0003 || target.distanceTo(desiredTarget) > .001;
     for (const [key, pile] of piles) {
       const { glacier, season, sign, target } = pile;
       pile.progress = reducedMotion.matches ? Array(target).fill(1)
@@ -114,11 +128,14 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
         transform.position.set(glacier.position.x + x, y, glacier.position.z + z);
         transform.scale.setScalar(size);
         transform.updateMatrix();
+        owners.get(mesh)[mesh.count] = glacier.id;
+        tint.setScalar(selected && selected !== glacier.id ? 1.55 : 1);
+        mesh.setColorAt(mesh.count,tint);
         mesh.setMatrixAt(mesh.count++, transform.matrix);
         if (sign > 0) tops.set(glacier.id, Math.max(tops.get(glacier.id) ?? 0, y + size / 2));
       });
     }
-    meshes.flat().forEach(mesh => { mesh.instanceMatrix.needsUpdate = true; });
+    meshes.flat().forEach(mesh => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.boundingSphere = null; });
     renderer.domElement.dataset.activeCubes = String(meshes.flat().reduce((sum, mesh) => sum + mesh.count, 0));
     renderer.domElement.dataset.orbitAngle = String(orbit.angle);
     renderer.render(scene, camera);
@@ -183,5 +200,15 @@ export function createGeographicExplorerScene(host, data, orbit, drawLabels) {
     renderer.dispose();
     renderer.domElement.remove();
   }
-  return { show, dispose };
+  function pick(event) {
+    const rect = host.getBoundingClientRect();
+    picker.setFromCamera(new Vector2((event.clientX-rect.left)/rect.width*2-1, 1-(event.clientY-rect.top)/rect.height*2),camera);
+    const hit = picker.intersectObjects(meshes.flat(),false)[0];
+    return hit && owners.get(hit.object)[hit.instanceId];
+  }
+  return { show, dispose, pick, enter(progress,id) {
+    entrance = progress;
+    entryId = id;
+    animate();
+  }, focus(id) { selected = id; animate(); } };
 }
