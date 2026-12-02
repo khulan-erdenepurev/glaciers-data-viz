@@ -1,8 +1,9 @@
 import { glaciers, waterEquivalentVolume } from './data.js';
-import { quantifyVolume } from './cube-layout.js';
+import { waterEquivalentCubeUnit } from './measurement-scale.js';
+import { measureCubes } from './cube-layout.js';
 
 export const defaultMapYear = 2025;
-export const mapVolumePerCube = 2_000_000;
+export const mapVolumePerCube = waterEquivalentCubeUnit;
 export const mapCubeSize = 0.23;
 export const mapCubeSpacing = 1.045;
 
@@ -13,9 +14,7 @@ export function lv95ToScene([easting, northing]) {
 
 function encodeSeason(record, season, offset) {
   const volume = waterEquivalentVolume(record?.[season] ?? null, record?.area);
-  const { count, remainder } = quantifyVolume(Math.abs(volume ?? 0), mapVolumePerCube);
-  const fraction = remainder / mapVolumePerCube;
-  return { season, volume, sign: Math.sign(volume ?? 0), count, fraction, slots: count + Number(fraction > 0), offset };
+  return { season, volume, sign: Math.sign(volume ?? 0), ...measureCubes(Math.abs(volume ?? 0), mapVolumePerCube), offset };
 }
 
 export function mapSeasons(record) {

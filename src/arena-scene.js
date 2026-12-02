@@ -1,5 +1,5 @@
 import { BoxGeometry, InstancedMesh, Object3D, OrthographicCamera, Plane, Scene, Vector3, WebGLRenderer } from 'three';
-import { createPileSlots, retargetPile, pileIsSettled } from './cube-layout.js';
+import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, retargetPile, pileIsSettled } from './cube-layout.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { framingEnvelope, viewDirection, viewRight, viewUp } from './camera-framing.js';
 import { addSeasonLights, createSeasonMaterials } from './season-materials.js';
@@ -21,9 +21,10 @@ export function createArenaScene(host, capacity, columnCount) {
   const transform = new Object3D();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const layoutSlots = createPileSlots(capacity);
-  const slots = layoutSlots.map(({ x, y, z }) => new Vector3(x, y, z).multiplyScalar(spacing));
-  const { radius: width, top } = framingEnvelope(layoutSlots, capacity, 1);
-  const height = top * viewUp.y + 2 * width * Math.hypot(viewUp.x, viewUp.z);
+  const towerSlots = createTowerSlots(capacity);
+  const mountainBounds = framingEnvelope(layoutSlots, capacity, 1);
+  const towerBounds = framingEnvelope(towerSlots, capacity, 1);
+  let layout = 0, layoutTarget = 0;
   camera.position.copy(viewDirection).multiplyScalar(200);
   const controls = new OrbitControls(camera,renderer.domElement);
   controls.enabled = false;
@@ -74,6 +75,10 @@ export function createArenaScene(host, capacity, columnCount) {
 
   function draw(elapsed) {
     if (!hostWidth || !hostHeight) return false;
+    layout = advanceLayout(layout, layoutTarget, elapsed, reducedMotion.matches);
+    const width = mountainBounds.radius + (towerBounds.radius - mountainBounds.radius) * layout;
+    const top = mountainBounds.top + (towerBounds.top - mountainBounds.top) * layout;
+    const height = top * viewUp.y + 2 * width * Math.hypot(viewUp.x, viewUp.z);
     const aspect = hostWidth / hostHeight;
     const duel = columns === 2;
     // Fit the maximum extent once per composition. Changing data never changes the scale.
@@ -101,7 +106,7 @@ export function createArenaScene(host, capacity, columnCount) {
       label.style.top = ((1-point.y)*50)+'%';
     }
     const counts = [[0, 0], [0, 0]];
-    let moving = Math.abs(halfHeight - targetHeight) > 0.005;
+    let moving = layout !== layoutTarget || Math.abs(halfHeight - targetHeight) > 0.005;
     for (const [key, pile] of piles) {
       pile.position += (pile.destination - pile.position) * mix;
       pile.progress = reducedMotion.matches ? Array(pile.target).fill(1)
@@ -116,9 +121,11 @@ export function createArenaScene(host, capacity, columnCount) {
       const offset = (pile.position - 0.5) * 2 * halfHeight * aspect;
       pile.progress.forEach((amount, index) => {
         if (amount <= 0) return;
-        transform.position.copy(slots[index]);
-        transform.position.y = pile.sign * ((transform.position.y + 1) * amount - .5);
+        const { x, y, z } = interpolateSlot(layoutSlots[index], towerSlots[index], layout);
+        const size = Math.cbrt(pile.cells[index]);
+        transform.position.set(x * spacing, pile.sign * ((y + size) * amount - size / 2), z * spacing);
         transform.position.addScaledVector(viewRight, offset);
+        transform.scale.setScalar(size);
         transform.updateMatrix();
         mesh.setMatrixAt(counts[pile.season][side]++, transform.matrix);
       });
@@ -128,6 +135,7 @@ export function createArenaScene(host, capacity, columnCount) {
       mesh.instanceMatrix.needsUpdate = true;
     }));
     renderer.domElement.dataset.activeCubes = counts.flat().reduce((sum, count) => sum + count, 0);
+    renderer.domElement.dataset.formationProgress = layout.toFixed(4);
     renderer.domElement.dataset.view = [camera.position.x,camera.position.y,camera.position.z,camera.zoom].map(v=>v.toFixed(3)).join(',');
     renderer.render(scene, camera);
     return moving;
@@ -167,12 +175,12 @@ export function createArenaScene(host, capacity, columnCount) {
       label.dataset.number = column + 1;
       host.append(label);
       markers.set(id,{position,label});
-      [winter, summer].forEach(({ count, sign }, season) => {
-        if (!count) return;
+      [winter, summer].forEach(({ count, slots, fraction, sign }, season) => {
+        if (!slots) return;
         const key = `${id}/${season}/${sign}`;
-
-        const pile = piles.get(key) ?? { season, sign, progress: [], position };
-        Object.assign(pile, { target: count, destination: position });
+        const pile = piles.get(key) ?? { season, sign, progress: [], cells: [], position };
+        for (let index = 0; index < slots; index++) pile.cells[index] = index < count ? 1 : fraction;
+        Object.assign(pile, { target: slots, destination: position });
         piles.set(key, pile);
       });
     });
@@ -191,5 +199,9 @@ export function createArenaScene(host, capacity, columnCount) {
     renderer.dispose();
     renderer.domElement.remove();
   }
-  return { show, dispose, engage(active) { controls.enabled = active; renderer.domElement.tabIndex = active ? 0 : -1; if (active) renderer.domElement.focus({preventScroll:true}); }, reset() { controls.reset(); animate(); } };
+  return { show, dispose, setFormation(mode, immediate = false) {
+    layoutTarget = Number(mode === 'tower');
+    if (immediate) layout = layoutTarget;
+    animate();
+  }, engage(active) { controls.enabled = active; renderer.domElement.tabIndex = active ? 0 : -1; if (active) renderer.domElement.focus({preventScroll:true}); }, reset() { controls.reset(); animate(); } };
 }

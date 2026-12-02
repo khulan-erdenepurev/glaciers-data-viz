@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
 import { parseGlacierBalances } from '../src/data.js';
 import { arenaCubeCapacity, arenaGlaciers, arenaHistory, arenaModes, encodeGlacier } from '../src/arena-data.js';
 
@@ -39,27 +40,22 @@ test('coverage follows the chosen year and missing observations do not become ze
   }
 });
 
-test('shared volume and specific units generate different formations and keep the annual sign', () => {
+test('specific balance changes numeric readings without changing the volume cubes', () => {
   const aletsch = history.get(2025).get('B36-26');
-  const silvretta = history.get(2025).get('A10g-05');
   const volume = encodeGlacier(aletsch, 'volume');
   const specific = encodeGlacier(aletsch, 'specific');
-  assert.deepEqual([volume.winter.count, volume.summer.count, volume.annual], [82, 204, -122361375]);
-  assert.deepEqual([specific.winter.count, specific.summer.count, specific.annual], [54, 134, -1614]);
-  assert.ok(volume.summer.count > encodeGlacier(silvretta, 'volume').summer.count);
-  assert.ok(specific.summer.count < encodeGlacier(silvretta, 'specific').summer.count);
+  assert.deepEqual([volume.winter.count, volume.summer.count, volume.annual], [164, 408, -122361375]);
+  assert.deepEqual([specific.winter.count, specific.summer.count, specific.annual], [164, 408, -1614]);
   assert.ok(encodeGlacier(history.get(1916).get('B36-26'), 'volume').annual > 0);
-  assert.equal(encodeGlacier({ winter: -45, summer: 28, annual: -17 }, 'specific').winter.sign, -1);
-  assert.equal(encodeGlacier({ winter: -45, summer: 28, annual: -17 }, 'specific').summer.sign, 1);
+  const reversed = encodeGlacier({ winter: -45, summer: 28, annual: -17, area: 5 }, 'specific');
+  assert.equal(reversed.winter.sign, -1);
+  assert.equal(reversed.summer.sign, 1);
   const capacity = arenaCubeCapacity(records);
   for (const row of records) {
-    assert.equal(row.winter + row.summer, row.annual);
-    for (const [mode, { unit }] of Object.entries(arenaModes)) {
-      const { winter, summer } = encodeGlacier(row, mode);
-      for (const season of [winter, summer]) {
-        assert.ok(season.count <= capacity);
-        assert.ok(Math.abs(season.count * unit + season.remainder - Math.abs(season.value)) < 1e-6);
-      }
+    const { winter, summer } = encodeGlacier(row, 'volume');
+    for (const season of [winter, summer]) {
+      assert.ok(season.slots <= capacity);
+      assert.ok(Math.abs((season.count + season.fraction) * waterEquivalentCubeUnit - Math.abs(season.value)) < 1e-6);
     }
   }
 });

@@ -36,7 +36,7 @@ test('all five inventory points are inside the Swiss outline and use the same LV
 
 test('2024/25 uses the selected GLAMOS observations and one exact encoding including remainders', () => {
   assert.equal(defaultMapYear, 2025);
-  assert.equal(mapVolumePerCube, 2_000_000);
+  assert.equal(mapVolumePerCube, 500_000);
   const formations = map.formationsFor(defaultMapYear);
   assert.deepEqual(formations.map(({ id }) => id), glaciers.map(({ id }) => id));
   assert.deepEqual(formations[0].seasons.map(({ volume }) => volume), [82_104_937.5, -204_466_312.5]);

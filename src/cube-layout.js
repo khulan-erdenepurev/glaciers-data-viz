@@ -1,3 +1,5 @@
+import { towerSide } from './measurement-scale.js';
+
 export const maxCubesPerPile = 1600;
 
 export function quantifyVolume(volume, volumePerCube, limit = maxCubesPerPile) {
@@ -57,4 +59,35 @@ export function pileIsSettled(progress, count) {
 export function advancePiles(progress, targets, elapsed) {
   return targets.map((count, i) => pileIsSettled(progress[i], count)
     ? progress[i] : retargetPile(progress[i], count, elapsed));
+}
+
+// Fill one supported layer at a time. The base is always at most 5 × 5,
+// so height comparisons use the same footprint once the first layer is full.
+export function createTowerSlots(count, side = towerSide) {
+  const radius = (side - 1) / 2;
+  const layer = Array.from({ length: side * side }, (_, index) => ({
+    x: index % side - radius, z: Math.floor(index / side) - radius,
+  })).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z) || a.z - b.z || a.x - b.x);
+  return Array.from({ length: count }, (_, index) => ({
+    ...layer[index % layer.length], y: Math.floor(index / layer.length),
+  }));
+}
+
+export function interpolateSlot(from, to, progress) {
+  return {
+    x: from.x + (to.x - from.x) * progress,
+    y: from.y + (to.y - from.y) * progress,
+    z: from.z + (to.z - from.z) * progress,
+  };
+}
+
+export function advanceLayout(progress, target, elapsed, immediate) {
+  return immediate || Math.abs(progress - target) < 0.001
+    ? target : progress + (target - progress) * (1 - Math.exp(-elapsed / 115));
+}
+
+export function measureCubes(volume, unit, limit = maxCubesPerPile) {
+  const measured = quantifyVolume(volume, unit, limit);
+  const fraction = measured.remainder / unit;
+  return { ...measured, fraction, slots: measured.count + Number(fraction > 0) };
 }

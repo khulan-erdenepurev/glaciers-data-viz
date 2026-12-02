@@ -76,6 +76,13 @@
               <div><h3><i class="ice-sample"></i>Winter balance</h3><strong id="winter-value"></strong><small id="winter-specific"></small></div>
               <div><h3><i class="water-sample"></i>Summer balance</h3><strong id="summer-value"></strong><small id="summer-specific"></small></div>
             </div>
+            <div id="seasonal-formations">
+              <div class="formation-toggle" role="group" aria-label="Cube formation">
+                <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
+                <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
+              </div>
+            </div>
+            <div id="seasonal-legend" class="season-legend"></div>
             <p id="explorer-scale"></p>
             <figure class="history">
               <figcaption><strong>Annual balance through time</strong><span>mm water equivalent</span><button id="season-play" type="button">Play observations</button></figcaption>
@@ -90,9 +97,7 @@
               <p>Source · GLAMOS fixed-date glacier mass balances, release 2025.</p>
             </details>
             <details>
-              <summary>Compare annual net loss with Swiss water use</summary>
-              <label>Municipality <select id="explorer-city"></select></label>
-              <label>Period <select id="explorer-period"><option value="monthly">Monthly</option><option value="annual">Yearly</option></select></label>
+              <summary>Compare annual net loss with Zürich’s annual water use</summary>
               <p id="explorer-context"></p>
               <a id="explorer-water-source">Municipal water source</a>
             </details>
@@ -104,16 +109,8 @@
               <p class="reading-caption" id="water-basis"></p>
               <div class="reading-controls">
                 <div id="subject-controls" class="story-control" hidden>
-                  <label for="story-subject" id="subject-label"></label>
+                  <label for="story-subject">Residents</label>
                   <select id="story-subject"></select>
-                </div>
-                <div id="period-controls" class="story-control">
-                  <label for="story-period">Period</label>
-                  <select id="story-period">
-                    <option value="1">Day</option>
-                    <option value="30" selected>30-day month</option>
-                    <option value="365">365-day year</option>
-                  </select>
                 </div>
               </div>
             </section>
@@ -170,6 +167,10 @@
       </header>
       <div class="geographic-body">
         <p class="handoff-note" hidden></p>
+        <div class="formation-toggle map-formation" role="group" aria-label="Cube formation">
+          <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
+          <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
+        </div>
         <div class="geographic-stage">
           <div class="geographic-labels"><svg aria-hidden="true"></svg></div>
           <p class="map-gestures">Drag to orbit · Scroll to zoom · Shift-drag to pan</p>
@@ -179,19 +180,14 @@
           <label class="map-selection" for="map-glacier">Glacier
             <select id="map-glacier"><option value="">All glaciers</option></select>
           </label>
-          <ul class="geographic-key" aria-label="Seasonal legend">
-            <li>Winter balance</li>
-            <li>Summer balance</li>
-            <li>Zero reference plane</li>
-          </ul>
-          <p class="map-unit">1 cube = <strong data-map-unit></strong> m³ w.e.</p>
+          <div data-map-legend class="season-legend"></div>
         </div>
         <div class="geographic-inspector">
           <details class="map-selection-reading" aria-label="Selected glacier" hidden>
             <summary data-map-focus-name></summary>
             <dl>
-              <div><dt>Winter</dt><dd data-map-winter></dd></div>
-              <div><dt>Summer</dt><dd data-map-summer></dd></div>
+              <div><dt>Winter</dt><dd data-map-winter></dd><dd class="cube-remainder" data-map-winter-cubes></dd></div>
+              <div><dt>Summer</dt><dd data-map-summer></dd><dd class="cube-remainder" data-map-summer-cubes></dd></div>
               <div><dt>Annual net</dt><dd data-map-net></dd></div>
               <div><dt>Area</dt><dd data-map-area></dd></div>
             </dl>
@@ -248,10 +244,14 @@
             <select id="arena-year" aria-label="Hydrological year"></select>
             <button type="button" id="arena-later" aria-label="Next hydrological year">›</button>
           </div>
-          <div class="arena-modes" role="group" aria-label="Measurement">
+          <div class="arena-modes" role="group" aria-label="Measurement readout">
             <button type="button" data-mode="volume" aria-pressed="true">Volume (M m³)</button>
             <button type="button" data-mode="specific" aria-pressed="false">Specific Balance (mm w.e.)</button>
           </div>
+          <div class="formation-toggle" role="group" aria-label="Cube formation">
+                <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
+                <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
+              </div>
           <button type="button" id="arena-back" hidden>← All five glaciers</button>
         </div>
         <p id="arena-scroll-note">Scroll sideways to view all glaciers ↔</p>

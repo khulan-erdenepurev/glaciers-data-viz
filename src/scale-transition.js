@@ -1,19 +1,16 @@
-import { maxCubesPerPile } from './cube-layout.js';
-
-export const individualUnit = 0.262;
-export const apartmentUnit = 20;
+import { householdCubeUnit, waterEquivalentCubeUnit } from './measurement-scale.js';
 
 export function cubeScale(volumePerCube, zoom = 1) {
-  return { volumePerCube, edgeRatio: Math.cbrt(volumePerCube / individualUnit), zoom };
+  return { volumePerCube, edgeRatio: Math.cbrt(volumePerCube / householdCubeUnit), zoom };
 }
+
+export const individualScale = cubeScale(householdCubeUnit);
+export const apartmentScale = cubeScale(householdCubeUnit, 2.05);
 
 export function cityCubeScale(annualVolume) {
-  const grouping = Math.max(1, Math.ceil(Math.cbrt(annualVolume / (apartmentUnit * maxCubesPerPile))));
-  const scale = cubeScale(apartmentUnit * grouping ** 3, apartmentScale.zoom * grouping * 0.67);
+  const scale = cubeScale(waterEquivalentCubeUnit);
   return { ...scale, fitCity: true, annualCount: Math.floor(annualVolume / scale.volumePerCube) };
 }
-
-export const apartmentScale = cubeScale(apartmentUnit, 2.05);
 
 export function scaleTransition(progress, destinationCount, fromZoom, toZoom) {
   const t = Math.max(0, Math.min(1, progress));

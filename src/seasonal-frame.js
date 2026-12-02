@@ -3,8 +3,8 @@ import { viewRight } from './camera-framing.js';
 
 const elevation = { right: viewRight, up: new Vector3(0, 1, 0) };
 
-export function seasonalCubeY(slot, size, sign, amount) {
-  return sign * ((slot.y + 1) * amount - 0.5) * size;
+export function seasonalCubeY(slot, size, sign, amount, edge = size) {
+  return sign * ((slot.y * edge + size) * amount - size / 2);
 }
 
 // Project the portion of each live cube that survives clipping at world y = 0.

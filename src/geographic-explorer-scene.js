@@ -3,10 +3,10 @@ import {
   Object3D, OrthographicCamera, Path, Plane, PlaneGeometry, Quaternion, Scene, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import { framingEnvelope } from './camera-framing.js';
-import { createPileSlots, pileIsSettled, retargetPile } from './cube-layout.js';
-import { mapCubePose, mapCubeSize, mapSlotIndex, mapVolumePerCube } from './geographic-explorer-data.js';
+import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, pileIsSettled, retargetPile } from './cube-layout.js';
+import { mapCubePose, mapCubeSize, mapSlotIndex } from './geographic-explorer-data.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { handoffProgress } from './narrative-handoff.js';
+import { handoffProgress, revealBetween } from './narrative-handoff.js';
 import { cubeFaceMaterials, createSeasonMaterials } from './season-materials.js';
 
 const mapView = new Vector3(0.5, 7, 10).normalize();
@@ -81,7 +81,11 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
   const transform = new Object3D();
   const projected = new Vector3();
   const slots = createPileSlots(data.slotCapacity);
-  const stackBounds = framingEnvelope(slots, slots.length, mapCubeSize);
+  const towerSlots = createTowerSlots(data.slotCapacity);
+  const mountainBounds = framingEnvelope(slots, slots.length, mapCubeSize);
+  const towerBounds = framingEnvelope(towerSlots, towerSlots.length, mapCubeSize);
+  let layout = 0, layoutTarget = 0;
+  const stackBounds = { ...mountainBounds };
   const boundaryPoints = data.polygons.flat(2);
   const boundaryRadius = Math.max(...boundaryPoints.map(({ x, z }) => Math.hypot(x, z)));
   const mapRight = new Vector3(mapView.z, 0, -mapView.x).normalize();
@@ -161,7 +165,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
     const settling = Math.abs(camera.zoom - goalZoom) > 0.002 ||
       controls.target.distanceToSquared(desiredTarget) > 0.000004 ||
       (turnCamera && direction.distanceToSquared(goalDirection) > 0.000004);
-    if (!settling && (mixture === 0 || mixture === 1)) {
+    if (!settling && layout === layoutTarget && (mixture === 0 || mixture === 1)) {
       camera.position.add(desiredTarget).sub(controls.target);
       controls.target.copy(desiredTarget);
       if (turnCamera) camera.position.copy(goalDirection).multiplyScalar(cameraDistance).add(desiredTarget);
@@ -169,11 +173,14 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
       camera.updateProjectionMatrix();
       framing = undefined;
     }
-    return settling;
+    return settling || layout !== layoutTarget;
   }
 
   function draw(elapsed) {
     if (!width || !height) return false;
+    layout = advanceLayout(layout, layoutTarget, elapsed, reducedMotion.matches);
+    stackBounds.radius = mountainBounds.radius + (towerBounds.radius - mountainBounds.radius) * layout;
+    stackBounds.top = mountainBounds.top + (towerBounds.top - mountainBounds.top) * layout;
     const blend = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 125);
     const goal = Number(mode === 'comparison');
     mixture = handoff ? 0 : mixture + (goal - mixture) * blend;
@@ -230,7 +237,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
       });
     } else {
       moving = frameCamera(blend);
-      moving = controls.update() || moving || mixture !== goal;
+      moving = controls.update() || moving || mixture !== goal || layout !== layoutTarget;
     }
     camera.updateMatrixWorld();
 
@@ -246,11 +253,17 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
       }
       moving ||= !passage && !pileIsSettled(pile.progress, target);
       const mesh = meshes[season][Number(sign < 0)];
-      const reveal = passage ? (glacier.id === handoff.id ? passage.seasonal : passage.neighbours) : 1;
+      // The outgoing annual loss pile sits above zero during the handoff.
+      // Fill the negative seasonal side first and clear the annual pile before
+      // introducing any positive seasonal volume at that location.
+      let reveal = 1;
+      if (passage) reveal = glacier.id !== handoff.id ? passage.neighbours
+        : sign < 0 ? passage.seasonal : revealBetween(handoff.progress, 0.72, 0.94);
       const values = passage ? Array(target).fill(reveal) : pile.progress;
       values.forEach((amount, index) => {
         if (amount <= 0) return;
-        const { slot, fraction } = pile.cells[index];
+        const { slotIndex, fraction } = pile.cells[index];
+        const slot = interpolateSlot(slots[slotIndex], towerSlots[slotIndex], layout);
         const { x, y, z, size } = mapCubePose(slot, sign, amount, fraction);
         const center = centers.get(glacier.id);
         transform.position.set(center.x + x, y, center.z + z);
@@ -270,6 +283,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
     canvas.dataset.zoom = camera.zoom.toFixed(4);
     canvas.dataset.cameraTarget = controls.target.toArray().map(value => value.toFixed(3)).join(',');
     canvas.dataset.comparisonProgress = progress.toFixed(4);
+    canvas.dataset.formationProgress = layout.toFixed(4);
     canvas.dataset.handoff = handoff?.progress.toFixed(3) ?? '';
     renderer.localClippingEnabled = true;
     renderer.render(scene, camera);
@@ -306,7 +320,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
         const pile = piles.get(key) ?? { glacier, season, sign, progress: [], cells: [] };
         pile.target = target;
         for (let index = 0; index < target; index++) {
-          pile.cells[index] = { slot: slots[mapSlotIndex(encoding, index)], fraction: index < count ? 1 : fraction };
+          pile.cells[index] = { slotIndex: mapSlotIndex(encoding, index), fraction: index < count ? 1 : fraction };
         }
         piles.set(key, pile);
       });
@@ -369,6 +383,12 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
   }
   return {
     show, dispose, pick,
+    setFormation(mode, immediate = false) {
+      layoutTarget = Number(mode === 'tower');
+      if (immediate) layout = layoutTarget;
+      if (!interacted) framing = focused ? 'focus' : 'fit';
+      animate();
+    },
     setVisible(value) {
       if (visible === value) return;
       visible = value;
@@ -388,7 +408,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
     },
     enter(progress, source, active) {
       const wasGuided = Boolean(handoff);
-      handoff = source && !active ? { ...source, progress, unitScale: mapCubeSize * Math.cbrt(source.unit / mapVolumePerCube) / source.edge } : undefined;
+      handoff = source && !active ? { ...source, progress, unitScale: mapCubeSize / source.edge } : undefined;
       controls.enabled = active;
       canvas.style.touchAction = active ? 'none' : 'pan-y';
       if ((wasGuided || source) && active) {

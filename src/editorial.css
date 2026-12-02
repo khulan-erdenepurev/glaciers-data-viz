@@ -334,3 +334,51 @@ details[open] > :not(summary) { animation: details-reveal var(--motion) ease-out
 @media (prefers-reduced-motion: reduce) {
   .story[data-chapter="city"] .loss-preview { display: none; }
 }
+
+.formation-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--frost);
+  font-size: .78rem;
+}
+.formation-toggle button:not([hidden]) {
+  background: transparent;
+  border-color: transparent;
+  border-radius: calc(var(--radius) - 2px);
+}
+.formation-toggle button[aria-pressed="true"]:not([hidden]) {
+  color: white;
+  background: var(--accent);
+}
+.map-formation {
+  position: absolute;
+  top: 8px;
+  left: var(--workspace-inset);
+  z-index: 2;
+  opacity: var(--handoff-workspace, 1);
+}
+#seasonal-formations { margin-block: .4rem; }
+.season-legend { color: var(--muted); font-size: .72rem; }
+.season-legend p { margin: .2rem 0; }
+.season-legend .map-unit { display: flex; flex-wrap: wrap; align-items: center; gap: .35em; }
+.season-legend .geographic-key { margin-bottom: .2rem; }
+.unit-cube {
+  flex: none;
+  width: 12px;
+  height: 13px;
+  background: conic-gradient(from 0deg at 50% 42%, #74b8dc 0 120deg, #236c98 120deg 240deg, #3f8fbf 240deg);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.map-selection-reading .cube-remainder { font-size: .65rem; color: var(--muted); }
+@media(max-width:620px) {
+  #glacier-map:not(.map-arriving) .geographic-stage { bottom: 106px; }
+  .geographic-body { background: var(--scene-bg); }
+  .geographic-scene-controls { max-width: calc(100% - 2 * var(--workspace-inset)); }
+  .geographic-inspector { bottom: 76px; }
+  .geographic-scene-controls .season-legend { font-size: .64rem; }
+  .geographic-scene-controls .season-legend .geographic-key { gap: 1px 6px; margin-top: .3rem; }
+  .geographic-scene-controls .season-legend .geographic-key li { font-size: .64rem; }
+}

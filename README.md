@@ -21,27 +21,36 @@ npm install
 npm run dev
 ```
 
-Open the address printed by Vite. The main route connects the individual, apartment, city and glacier comparison chapters through vertical scrolling. Use the arrow buttons or selectors to change values. Horizontal trackpad gestures work over the relevant controls and visual areas. Each chapter shows its fixed cube unit and any volume left over after counting whole cubes. City panels use labelled map placeholders. Open `/overview.html` for the Task 06 plots and exact observations table.
+Open the address printed by Vite. Scroll through the individual, apartment, Zürich and glacier comparison chapters. Residents and glaciers are selectable. Open `/overview.html` for the historical plots and exact observations table.
 
-Screen 04 uses one cube for every 500,000 m³ across all comparisons. The city pile regroups to this unit as it moves left from Screen 03. Each pile uses whole cubes, so the smallest city estimate (Zürich for 30 days) appears as seven cubes. The exact volumes, remainder and comparison ratio are shown separately. Sideways gestures on the city, period and glacier headings change those selections individually.
+Run `npm test` for checks against the supplied CSVs and `npm run build` to build both pages. See [PLAN.md](PLAN.md) for the original roadmap and `screens/` for the provisional design references.
 
-Run `npm test` for checks against the supplied CSVs and `npm run build` to build both pages. See [PLAN.md](PLAN.md) for the approved roadmap. The screen descriptions below the project root are provisional references for future milestones.
+### Annual Zürich water use
 
-The overview uses GLAMOS's fixed-date [Swiss Glacier Mass Balance, release 2025](https://doi.org/10.18750/massbalance.2025.r2025). Years are labelled by the end of the hydrological year. Balances are shown in millimetres of water equivalent. City estimates use the supplied population and daily use figures, with the Zürich rate from municipality 261 in the 2023 cantonal CSV.
+The household chapters apply the cleaned Zürich 2023 indicator of 262 L per resident per day over 365 days. Zürich’s municipality figure comes directly from the cleaned comparison records. It is a **42,166,614.05 m³ annual estimate**, combining the 2023 water-use rate with the 2025 municipality population. The source data and historical observations for other municipalities remain in `data/`.
 
-### Swiss municipality water comparisons
+### Cube measurement audit
 
-Screens 03–04 use the cleaned observations, comparison candidates and municipality population CSVs in `data/processed/swiss_water_cleaned/`. The source registry is supplied as a Numbers workbook. Runtime attribution comes from the CSVs. Screen 01 and Screen 02 use the cleaned Zürich 2023 per-resident indicator for their illustrative daily, 30-day and 365-day calculations.
+| View | Previous unit | Current unit |
+| --- | ---: | ---: |
+| Individual | 0.262 m³ | 20 m³ |
+| Apartment | 20 m³ | 20 m³ |
+| Zürich | 26,620 m³ at the Zürich total | 500,000 m³ |
+| Zürich vs. glacier and seasonal detail | 500,000 m³ w.e. | 500,000 m³ w.e. |
+| Glacier Map and its Comparison view | 2,000,000 m³ w.e. | 500,000 m³ w.e. |
+| Glacier Arena | 1,000,000 m³ w.e. or 20 mm w.e. | 500,000 m³ w.e. |
 
-Bern's 2025 figure is a reported municipal total. Zürich's 2025 estimate applies the 2023 rate to the 2025 population. Lausanne's 2025 figure estimates local retail deliveries using a rounded 55% allocation. These estimates are contextual volume comparisons with glacier loss. Basel and Genève remain selectable with municipality water volumes unavailable because their sources cover wider supply areas.
+The shared unit fits the observed range. Zürich uses 84 whole cubes, with 166,614.05 m³ left over. The smallest nonzero seasonal observation in the main Explorer uses 9 whole cubes plus a partial cube for 433,995 m³ (Findelen winter, end year 2007). The largest uses 594 whole cubes plus a partial cube for 496,237.5 m³ (Aletsch summer, end year 2022). The individual and apartment are clearly labelled as a separate household reference. Their 20 m³ unit gives 4 whole cubes for one person and up to 382 for 80 residents. Comparing these household piles with the glacier piles requires reading the units.
 
-Where a complete municipality month is available in the reference year, its dated reading takes priority. For the current eligible cities, Monthly means a derived average of the annual figure divided by 12. Basel's actual months and its incomplete 2025 sum remain in the normalized history with their original scope and completeness flags. They do not enter municipality comparisons.
+The introductory scenes show whole cubes and list the remainder under **Data & method**. In the glacier Explorer, Seasonal Detail and Arena, a partial cube has edge length proportional to the cube root of its volume fraction. **Mountain** and **Tower** move the same cubes between positions. Tower fills one layer at a time on a 5 × 5 base, which makes height comparable once that base is full. **Map** and **Comparison** arrange glacier locations independently. The Arena’s specific-balance toggle changes the numeric readings to mm water equivalent while its cubes continue to show total volume.
+
+The [GLAMOS fixed-date mass balance, release 2025](https://doi.org/10.18750/massbalance.2025.r2025) supplies the glacier records. Each season uses its recorded sign around the zero-reference plane. Annual net balance is a separate numeric reading.
 
 ### Geographic Glacier Explorer
 
-Open `/#glacier-map` or use **06 Glacier map** in the story navigation. The 2024/25 overview places all five glaciers at their inventory locations. Drag horizontally or use the arrow keys while the map has keyboard focus to orbit, and select **Reset view** to return to the default. Expand **Seasonal and annual volumes** for the exact observations. The earlier glacier arena remains available separately at `/#arena`.
+Open `/#glacier-map` or choose **Glacier Explorer** in the story navigation. The 2024/25 overview places all five glaciers at their inventory locations. Drag to orbit, scroll or pinch to zoom, or Shift-drag to pan. Select **Reset camera** to return to the default. Expand **Measurements & sources** for the exact observations. The earlier glacier arena remains available separately at `/#arena`.
 
-The bundled [map asset](data/processed/swiss-glacier-map.json) contains the Swiss national territory (ICC `CH`) from [© swisstopo, swissBOUNDARIES3D, January 2026](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d-update-20260101) and the five label locations from [GLAMOS Swiss Glacier Inventory 2023, release 2026](https://doi.org/10.18750/inventory.sgi2023.r2026). The boundary is flattened and simplified at 500 m in CH1903+ / LV95 (EPSG:2056). The same local transform is applied to the border and the points. East maps to +X, north maps to −Z, and 10 km equals one scene unit. The transparent surface is the mathematical zero reference. Cube dimensions are exaggerated relative to the map so the signed volumes can be read. Each full cube represents 2 million m³ water equivalent, with fractions shown as proportionally smaller cubes.
+The bundled [map asset](data/processed/swiss-glacier-map.json) contains the Swiss national territory (ICC `CH`) from [© swisstopo, swissBOUNDARIES3D, January 2026](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d-update-20260101) and the five label locations from [GLAMOS Swiss Glacier Inventory 2023, release 2026](https://doi.org/10.18750/inventory.sgi2023.r2026). The boundary is flattened and simplified at 500 m in CH1903+ / LV95 (EPSG:2056). The same local transform is applied to the border and the points. East maps to +X, north maps to −Z, and 10 km equals one scene unit. The transparent surface is the mathematical zero reference. Cube dimensions are exaggerated relative to the map so the signed volumes can be read. Full cube dimensions stay fixed within the map’s coordinate system. Camera framing changes the view as needed.
 
 To regenerate the asset, extract the [official January 2026 LV95 GeoPackage](https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2026-01/swissboundaries3d_2026-01_2056_5728.gpkg.zip) and run the following with Python and the optional Shapely 2 and PyShp 3 packages. The web app uses the derived file locally and has no Python dependency.
 

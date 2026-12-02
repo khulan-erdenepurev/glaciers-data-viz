@@ -3,7 +3,7 @@ import {
   Plane,
   Object3D, OrthographicCamera, Scene, Vector3, WebGLRenderer,
 } from 'three';
-import { createPileSlots, maxCubesPerPile, quantifyVolume, advancePiles, pileIsSettled } from './cube-layout.js';
+import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, maxCubesPerPile, quantifyVolume, measureCubes, advancePiles, pileIsSettled } from './cube-layout.js';
 import { createSeasonMaterials, cubeFaceMaterials, addSeasonLights } from './season-materials.js';
 import { orbitView } from './orbit.js';
 import { createStoryContext } from './story-context.js';
@@ -51,6 +51,18 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   const transform = new Object3D();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const slots = createPileSlots(comparisonLimit);
+  const towerSlots = createTowerSlots(comparisonLimit);
+  let layout = 0;
+  let layoutTarget = 0;
+  const seasonCells = [[], []];
+
+  function seasonTargets(volumes, scale) {
+    return volumes.map((volume, group) => {
+      const { count, fraction, slots } = measureCubes(Math.abs(volume ?? 0), scale.volumePerCube, scale.limit);
+      for (let index = 0; index < slots; index++) seasonCells[group][index] = index < count ? 1 : fraction;
+      return slots;
+    });
+  }
   const edge = 0.26;
   let unit;
   let targets = [];
@@ -86,17 +98,23 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
 
   const ease = value => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
 
+  function seasonSlots(counts) {
+    if (layout === 0) return slots;
+    if (layout === 1) return towerSlots;
+    return slots.slice(0, Math.max(...counts)).map((slot, index) => interpolateSlot(slot, towerSlots[index], layout));
+  }
+
   function desiredFrame(aspect) {
     if (seasonalPose) {
       const { t, counts, scale, seasonCounts, signs } = seasonalPose;
       const source = settledFrame(scale, Math.max(...counts), aspect);
-      const destination = seasonalFrame(slots, seasonCounts, signs, edge * scale.edgeRatio, aspect, view);
+      const destination = seasonalFrame(seasonSlots(seasonCounts), seasonCounts, signs, edge * scale.edgeRatio, aspect, view);
       seasonalFit = destination;
       return chapterCameraAt(source, destination, ease(t));
     }
     if (activeScale?.seasonal && !scrollPose && !comparisonPose) {
       if (!seasonalFit || seasonalFit.aspect !== aspect) {
-        seasonalFit = { aspect, ...seasonalFrame(slots, targets, seasonSigns, edge * edgeRatio, aspect, view) };
+        seasonalFit = { aspect, ...seasonalFrame(seasonSlots(targets), targets, seasonSigns, edge * edgeRatio, aspect, view) };
       }
       return seasonalFit;
     }
@@ -118,6 +136,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     const plotWidth = container.clientWidth;
     const aspect = plotWidth / height;
     if (!Number.isFinite(aspect) || !aspect) return;
+    const nextLayout = advanceLayout(layout, layoutTarget, elapsed, reducedMotion.matches);
+    if (nextLayout !== layout) seasonalFit = undefined;
+    layout = nextLayout;
     const desired = desiredFrame(aspect);
     cameraFrame = !cameraFrame || immediate || (scrollPose || comparisonPose || seasonalPose) || reducedMotion.matches
       ? desired : mixFrame(cameraFrame, desired, 1 - Math.exp(-elapsed / 180));
@@ -184,19 +205,19 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       mesh.setMatrixAt(instance++, transform.matrix);
     }
 
-    function placeRegrouped(layout, sourceCount, from, to, shift = 0) {
+    function placeRegrouped(layout, sourceCount, from, to) {
       const remaining = sourceCount * layout.sourceWeight;
       for (let i = 0; i < Math.ceil(remaining); i++) {
-        place(i, Math.min(1, remaining - i), from.edgeRatio, shift);
+        place(i, Math.min(1, remaining - i), from.edgeRatio);
       }
       for (let i = remaining > 0 ? 1 : 0; i < Math.ceil(layout.growth); i++) {
-        place(i, Math.min(1, layout.growth - i), to.edgeRatio, shift);
+        place(i, Math.min(1, layout.growth - i), to.edgeRatio);
       }
       outline.visible = Boolean(layout.groupingOpacity);
       if (outline.visible) {
         outline.material.opacity = layout.groupingOpacity;
         outline.scale.setScalar(edge * to.edgeRatio);
-        outline.position.copy(view.right).multiplyScalar(shift);
+        outline.position.set(0, 0, 0);
         outline.position.y = edge * to.edgeRatio / 2;
       }
     }
@@ -213,10 +234,11 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
         for (let index = 0; index < length; index++) {
           const amount = typeof values === 'number' ? Math.min(1, values - index) : values[index];
           if (amount <= 0) continue;
-          const slot = slots[index];
-          transform.position.set(slot.x * size * 1.045, seasonalCubeY(slot, size, sign, amount), slot.z * size * 1.045)
+          const slot = interpolateSlot(slots[index], towerSlots[index], layout);
+          const cellSize = size * Math.cbrt(seasonCells[group][index] ?? 1);
+          transform.position.set(slot.x * size * 1.045, seasonalCubeY(slot, cellSize, sign, amount, size), slot.z * size * 1.045)
             .addScaledVector(right, seasonalFit.offsets[group]);
-          transform.scale.setScalar(size);
+          transform.scale.setScalar(cellSize);
           transform.updateMatrix();
           pile.setMatrixAt(count++, transform.matrix);
         }
@@ -237,9 +259,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     } else if (seasonal) {
       placeSeasons(progress, seasonSigns);
     } else if (comparisonPose) {
-      const { t, from, scale, counts, regroup, glacierGrowth, glacierRadius } = comparisonPose;
+      const { t, from, scale, counts, glacierGrowth, glacierRadius } = comparisonPose;
       const offset = separation(scale);
-      placeRegrouped(regroup, from.count, from, scale, -offset * ease(t));
+      for (let index = 0; index < counts[0]; index++) place(index, 1, from.edgeRatio, -offset * ease(t));
       const growing = counts[1] * glacierGrowth;
       // The right edge enters before the city context gives up the full frustum.
       // Move the glacier inward only as much as that moving viewport requires.
@@ -249,7 +271,13 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
         place(i, Math.min(1, growing - i), scale.edgeRatio, glacierOffset);
       }
     } else if (scrubState) {
-      placeRegrouped(scrubState, scrubState.sourceCount, scrubState.from, scrubState.to);
+      const { sourceCount, destinationCount, from, to } = scrubState;
+      if (from.volumePerCube === to.volumePerCube) {
+        const count = sourceCount + (destinationCount - sourceCount) * ease(scrollPose.t);
+        for (let index = 0; index < Math.ceil(count); index++) place(index, Math.min(1, count - index), from.edgeRatio);
+      } else {
+        placeRegrouped(scrubState, sourceCount, from, to);
+      }
     } else {
       progress.forEach((pile, group) => {
         const offset = progress.length === 2 ? (group === 0 ? -1 : 1) * separation(activeScale) : 0;
@@ -261,8 +289,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     mesh.instanceMatrix.needsUpdate = true;
     renderer.domElement.dataset.activeCubes = String(instance + (seasonal || seasonalPose ? seasonMeshes.reduce((total, pile) => total + pile.count, 0) : 0));
     renderer.domElement.dataset.cameraHalfHeight = String(halfHeight);
+    renderer.domElement.dataset.formationProgress = seasonal ? layout.toFixed(4) : '';
     renderer.render(scene, camera);
-    return (contextVisibility > 0 && displayedPopulation !== population) || Math.abs(Math.log(halfHeight / desired.halfHeight)) > 0.0001 || center.distanceTo(desired.center) > 0.001;
+    return (seasonal && layout !== layoutTarget) || (contextVisibility > 0 && displayedPopulation !== population) || Math.abs(Math.log(halfHeight / desired.halfHeight)) > 0.0001 || center.distanceTo(desired.center) > 0.001;
 
   }
 
@@ -293,7 +322,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   function show(volumes, scale) {
     const previousSeason = seasonalPose;
     seasonalPose = undefined;
-    const nextTargets = countsFor(scale.seasonal ? volumes.map(v => Math.abs(v ?? 0)) : volumes, scale);
+    const nextTargets = scale.seasonal ? seasonTargets(volumes, scale) : countsFor(volumes, scale);
     const nextSigns = scale.seasonal ? volumes.map((v, i) => Math.sign(v) || (i === 0 ? 1 : -1)) : [];
     seasonalFit = undefined;
     const paired = Boolean(scale.comparison || scale.seasonal);
@@ -303,6 +332,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       progress = nextTargets.map(() => []);
     }
     if (scale.seasonal) {
+      if (!activeScale?.seasonal && !previousSeason) layout = layoutTarget;
       nextSigns.forEach((sign, i) => { if (seasonSigns[i] !== sign) progress[i] = []; });
       seasonSigns = nextSigns;
     }
@@ -324,6 +354,10 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
 
     if (keepLoop) return;
     animatingPair = paired;
+    animatePiles();
+  }
+
+  function animatePiles() {
     animate(elapsed => {
       progress = advancePiles(progress, targets, elapsed);
       const movingCamera = draw(elapsed);
@@ -391,11 +425,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     activeScale = scale;
     unit = scale.volumePerCube;
     edgeRatio = scale.edgeRatio;
-    // Regroup the moving city in place before the glacier enters at the shared unit.
-    const regroup = scaleTransition(t / 0.65, counts[0], from.zoom, scale.zoom);
     const glacierGrowth = ease((t - 0.48) / 0.52);
     const { radius: glacierRadius } = framingEnvelope(slots, counts[1], edge * scale.edgeRatio);
-    comparisonPose = { t, from, scale, counts, sourceAspect, regroup, glacierGrowth, glacierRadius };
+    comparisonPose = { t, from, scale, counts, sourceAspect, glacierGrowth, glacierRadius };
     if (t === 1) {
       targets = counts;
       progress = counts.map(count => Array(count).fill(1));
@@ -412,7 +444,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     unit = scale.volumePerCube;
     const t = reducedMotion.matches ? Number(fraction >= 1) : fraction;
     const counts = countsFor(comparison, scale);
-    const seasonCounts = countsFor(seasons.map(value => Math.abs(value ?? 0)), scale);
+    const seasonCounts = seasonTargets(seasons, scale);
     const signs = seasons.map((value, i) => Math.sign(value) || (i === 0 ? 1 : -1));
     seasonalPose = { t, counts, scale, seasonCounts, signs };
     // The endpoints remain ready for the corresponding chapter's existing controls.
@@ -450,6 +482,13 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   resize();
   return {
     renderer, show, scrubScale, scrubComparison, scrubSeasons, dispose,
+    setFormation(mode) {
+      layoutTarget = Number(mode === 'tower');
+      if (activeScale?.seasonal && visible) {
+        animatingPair = true;
+        animatePiles();
+      }
+    },
     setVisible(value) {
       if (visible === value) return;
       visible = value;

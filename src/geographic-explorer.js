@@ -1,15 +1,17 @@
+import { bindFormationToggle } from './formation-mode.js';
+import { mountSeasonLegend } from './season-legend.js';
 import { defaultMapYear, createGeographicExplorerData, mapVolumePerCube } from './geographic-explorer-data.js';
 import { createGeographicExplorerScene } from './geographic-explorer-scene.js';
 import { handoffProgress, revealBetween } from './narrative-handoff.js';
 import geography from '../data/processed/swiss-glacier-map.json';
 
-const units = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3 });
-const signed = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3, signDisplay: 'exceptZero' });
+const units = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6 });
+const signed = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6, signDisplay: 'exceptZero' });
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 const volumeLabel = volume => volume === null ? 'Unavailable' : signed.format(volume);
 const svgNS = 'http://www.w3.org/2000/svg';
 
-export function mountGeographicExplorer(root, observations, story) {
+export function mountGeographicExplorer(root, observations, story, formationMode) {
   const data = createGeographicExplorerData(geography, observations);
   data.storyCapacity = story.limit;
   const state = { year: defaultMapYear, selected: null, mode: 'map' };
@@ -67,20 +69,33 @@ export function mountGeographicExplorer(root, observations, story) {
     });
     const ordered = visible.toSorted((a, b) => a.x - b.x);
     const labelTravel = handoff ? 1 - revealBetween(handoff.progress, 0.71, 1) : progress;
+    const docked = new Map();
+    for (const { id, x, y } of ordered) {
+      const { label } = labels.get(id);
+      const w = label.offsetWidth, h = label.offsetHeight;
+      const left = Math.min(width - w - 6, Math.max(6, x - w / 2));
+      let top = Math.max(4, y - h - (width <= 620 ? 10 : 22));
+      if (width > 620 && labelTravel > 0) {
+        const above = [...docked.values()].filter(box => left < box.left + box.w + 4 && left + w + 4 > box.left);
+        for (const box of above.toSorted((a, b) => b.top - a.top)) {
+          if (top >= box.top + box.h + 4 || top + h + 4 <= box.top) continue;
+          top = Math.max(4, box.top - h - 4);
+        }
+      }
+      docked.set(id, { left, top, w, h });
+    }
     const split = ordered.length === labels.size ? 3 : ordered.filter(point => point.x < width / 2).length;
     for (const [side, right] of [[ordered.slice(0, split), false], [ordered.slice(split), true]]) {
       let bottom = 14;
       side.sort((a, b) => a.y - b.y).forEach(({ id, x, y }, index) => {
         const { label, line, dot } = labels.get(id);
-        const w = label.offsetWidth, h = label.offsetHeight;
+        const { left: fittedX, top: dockedY, w, h } = docked.get(id);
         const margin = width > 760 ? 22 : 8;
         const leftRail = right ? width - w - margin : margin;
         const railEnd = height - (width > 760 ? 118 : 84);
         const topRail = Math.max(bottom, Math.min(y - h / 2, railEnd - (side.length - index) * (h + 8)));
         bottom = topRail + h + 8;
-        const fittedX = Math.min(width - w - 6, Math.max(6, x - w / 2));
         const left = width <= 620 ? fittedX : leftRail + (fittedX - leftRail) * labelTravel;
-        const dockedY = Math.max(4, y - h - (width <= 620 ? 10 : 22));
         const top = width <= 620 ? dockedY : topRail + (dockedY - topRail) * labelTravel;
         label.style.transform = `translate(${left}px, ${top}px)`;
         line.setAttribute('x1', x);
@@ -126,6 +141,10 @@ export function mountGeographicExplorer(root, observations, story) {
     for (const [key, value] of [['winter', item.seasons[0].volume], ['summer', item.seasons[1].volume], ['net', item.annual]]) {
       get(`[data-map-${key}]`).textContent = value === null ? 'Unavailable' : `${volumeLabel(value)} m³ w.e.`;
     }
+    for (const { season, volume, count, remainder } of item.seasons) {
+      get(`[data-map-${season}-cubes]`).textContent = volume === null ? '' :
+        `${units.format(count)} whole · ${units.format(remainder)} m³ partial`;
+    }
     get('[data-map-area]').textContent = item.area === null ? 'Unavailable' : `${item.area} km²`;
   }
 
@@ -142,7 +161,8 @@ export function mountGeographicExplorer(root, observations, story) {
   }
   get('[data-first]').textContent = year.min;
   get('[data-last]').textContent = year.max;
-  get('[data-map-unit]').textContent = units.format(mapVolumePerCube);
+  mountSeasonLegend(get('[data-map-legend]'));
+  bindFormationToggle(root, formationMode, mode => scene?.setFormation(mode), signal);
 
   function stop() {
     clearInterval(timer);
@@ -254,6 +274,7 @@ export function mountGeographicExplorer(root, observations, story) {
     try {
       if (!story.renderer) throw new Error('WebGL renderer unavailable');
       scene = createGeographicExplorerScene(stage, data, drawLabels, story.renderer);
+      scene.setFormation(formationMode.current, true);
       if (state.mode !== 'map') scene.setMode(state.mode);
       scene.show(formations);
       if (state.selected) scene.focus(state.selected);
@@ -305,7 +326,7 @@ export function mountGeographicExplorer(root, observations, story) {
       selector.value = source.id;
       inspector.open = false;
       details.open = false;
-      note.textContent = `${source.name} · Annual net loss → seasonal balances · ${units.format(source.unit)} → ${units.format(mapVolumePerCube)} m³ per cube`;
+      note.textContent = `${source.name} · Annual net loss → seasonal balances · Same unit · ${units.format(mapVolumePerCube)} m³ w.e. per cube`;
       scene?.setMode('map');
       setYear(defaultMapYear);
     }

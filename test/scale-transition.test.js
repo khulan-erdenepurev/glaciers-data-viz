@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { apartmentScale, cityCubeScale, cubeScale, individualUnit, scaleTransition } from '../src/scale-transition.js';
-import { maxCubesPerPile, quantifyVolume } from '../src/cube-layout.js';
+import { apartmentScale, cityCubeScale, individualScale, scaleTransition } from '../src/scale-transition.js';
+import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
+import { quantifyVolume } from '../src/cube-layout.js';
 
-test('city cubes group a whole number of apartment cubes on each edge', () => {
-  const annual = 43_265_020.23;
-  const scale = cityCubeScale(annual);
-  assert.ok(Math.abs(scale.edgeRatio / apartmentScale.edgeRatio - 12) < 1e-9);
-  assert.equal(scale.volumePerCube, 34_560);
-  assert.equal(quantifyVolume(annual, scale.volumePerCube).count, 1251);
-  assert.equal(quantifyVolume(3_556_029.06, scale.volumePerCube).count, 102);
-  for (const volume of [annual, 1_422_558_871.59]) {
-    const { volumePerCube } = cityCubeScale(volume);
-    assert.ok(quantifyVolume(volume, volumePerCube).count <= maxCubesPerPile);
-  }
+test('Zürich uses the fixed glacier unit, independent of its exact annual total', () => {
+  const scale = cityCubeScale(42_166_614.05);
+  assert.equal(scale.volumePerCube, waterEquivalentCubeUnit);
+  assert.equal(scale.annualCount, 84);
+  assert.equal(quantifyVolume(42_166_614.05, scale.volumePerCube).count, 84);
 });
 
 test('zoom and city growth advance with scroll and reproduce the same intermediate states on reversal', () => {
@@ -32,11 +27,10 @@ test('zoom and city growth advance with scroll and reproduce the same intermedia
 });
 
 test('individual and apartment cubes share physical scale while the camera pulls back partway', () => {
-  const individual = cubeScale(individualUnit);
-  const ratio = apartmentScale.edgeRatio / individual.edgeRatio;
-  assert.ok(Math.abs(ratio ** 3 - 20 / individualUnit) < 1e-9);
+  const individual = individualScale;
+  assert.equal(apartmentScale.edgeRatio, individual.edgeRatio);
+  assert.equal(apartmentScale.volumePerCube, individual.volumePerCube);
   assert.ok(apartmentScale.zoom > individual.zoom);
-  assert.ok(ratio > apartmentScale.zoom / individual.zoom);
   const first = scaleTransition(0, 15, individual.zoom, apartmentScale.zoom);
   const last = scaleTransition(1, 15, individual.zoom, apartmentScale.zoom);
   assert.equal(first.sourceWeight, 1);

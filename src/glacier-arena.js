@@ -1,3 +1,5 @@
+import { bindFormationToggle } from './formation-mode.js';
+import { towerSide, waterEquivalentCubeUnit } from './measurement-scale.js';
 import { arenaGlaciers, arenaModes, arenaCubeCapacity, arenaHistory, encodeGlacier, hydrologicalYear } from './arena-data.js';
 import { createArenaScene } from './arena-scene.js';
 import './arena.css';
@@ -17,7 +19,7 @@ function wheelStep(control, step, signal) {
   }, { passive: false, signal });
 }
 
-export function mountGlacierArena(root, records) {
+export function mountGlacierArena(root, records, formationMode) {
   const controller = new AbortController();
   const { signal } = controller;
   const get = selector => root.querySelector(selector);
@@ -55,7 +57,8 @@ export function mountGlacierArena(root, records) {
 
   function formatValue(value) {
     if (value === null) return 'Unavailable';
-    return mode === 'volume' ? `${millions.format(value / 1e6)}M m³` : `${signed.format(value)} mm`;
+    if (mode === 'specific') return `${signed.format(value)} mm`;
+    return formationMode.current === 'tower' ? `${signed.format(value)} m³` : `${millions.format(value / 1e6)}M m³`;
   }
 
   function inspect(glacier) {
@@ -150,17 +153,18 @@ export function mountGlacierArena(root, records) {
       const note = card.card.querySelector('.arena-net p');
       const { winter, summer } = encoded;
       note.textContent = record ? `${winter.count} ice / ${summer.count} water` : 'No observation for this year';
-      note.title = record ? `Below one cube · ice ${number.format(winter.remainder)} / water ${number.format(summer.remainder)} ${arenaModes[mode].label}` : '';
+      note.title = record ? `Below one cube · ice ${number.format(winter.remainder)} / water ${number.format(summer.remainder)} m³ w.e.` : '';
       return { id: glacier.id, name: glacier.name, winter, summer };
     });
-    const { unit, label } = arenaModes[mode];
     get('#arena-zero-label').textContent = duel ? '0 / equilibrium' : '0';
-    get('#arena-unit').textContent = `${duel ? 'Locked orthographic scale' : 'Shared scale'} / 1 cube = ${number.format(unit)} ${label}`;
+    get('#arena-unit').textContent = `${duel ? 'Locked orthographic scale' : 'Shared scale'} / 1 cube = ${number.format(waterEquivalentCubeUnit)} m³ w.e. · Mountain and Tower`;
     const available = items.filter(glacier => observations.has(glacier.id)).length;
-    get('#arena-coverage').textContent = `${hydrologicalYear(year)} · Observations for ${available} of ${items.length} glaciers. Sub-cube remainders are included in the readings.`;
+    get('#arena-coverage').textContent = `${hydrologicalYear(year)} · Observations for ${available} of ${items.length} glaciers. Remainders appear as partial cubes.`;
     get('#arena-definition').textContent = mode === 'volume'
       ? 'Total volume in m³ = specific balance in mm × area in km² × 1,000.'
-      : 'Specific balance measures change per unit area.';
+      : 'Readings use specific balance per unit area. Cubes still show total volume.';
+    if (formationMode.current === 'tower') get('#arena-definition').append(
+      ` Tower layers contain up to ${towerSide * towerSide} cubes on a ${towerSide} × ${towerSide} base.`);
     scene?.show(data);
   }
 
@@ -190,12 +194,16 @@ export function mountGlacierArena(root, records) {
   }, { signal });
 
   root.hidden = false;
-  render();
+  bindFormationToggle(root, formationMode, mode => {
+    scene?.setFormation(mode);
+    render();
+  }, signal);
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return;
     observer.disconnect();
     try {
       scene = createArenaScene(get('.arena-cubes'), arenaCubeCapacity(records), arenaGlaciers.length);
+      scene.setFormation(formationMode.current, true);
       const plot = get('.arena-plot');
       const engage = get('#arena-engage');
       function setEngaged(active) {

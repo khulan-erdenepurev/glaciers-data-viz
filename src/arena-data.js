@@ -1,5 +1,6 @@
 import { waterEquivalentVolume } from './data.js';
-import { quantifyVolume } from './cube-layout.js';
+import { measureCubes } from './cube-layout.js';
+import { waterEquivalentCubeUnit } from './measurement-scale.js';
 
 export const arenaGlaciers = [
   { id: 'B36-26', name: 'Grosser Aletschgletscher' },
@@ -10,8 +11,8 @@ export const arenaGlaciers = [
 ];
 
 export const arenaModes = {
-  volume: { unit: 1_000_000, label: 'm³ w.e.' },
-  specific: { unit: 20, label: 'mm w.e.' },
+  volume: { label: 'm³ w.e.' },
+  specific: { label: 'mm w.e.' },
 };
 
 export const hydrologicalYear = year => `${year - 1}/${String(year).slice(-2)}`;
@@ -32,8 +33,8 @@ export function encodeGlacier(record, mode) {
   }
   function encode(key) {
     const value = valueFor(key);
-    const magnitude = value === null ? 0 : Math.abs(value);
-    return { value, sign: Math.sign(value ?? 0), ...quantifyVolume(magnitude, arenaModes[mode].unit) };
+    const volume = waterEquivalentVolume(record?.[key] ?? null, record?.area);
+    return { value, sign: Math.sign(volume ?? 0), ...measureCubes(Math.abs(volume ?? 0), waterEquivalentCubeUnit) };
   }
   return { winter: encode('winter'), summer: encode('summer'), annual: valueFor('annual') };
 }
@@ -41,10 +42,8 @@ export function encodeGlacier(record, mode) {
 export function arenaCubeCapacity(records) {
   let capacity = 1;
   for (const row of records) {
-    for (const mode of Object.keys(arenaModes)) {
-      const { winter, summer } = encodeGlacier(row, mode);
-      capacity = Math.max(capacity, winter.count, summer.count);
-    }
+    const { winter, summer } = encodeGlacier(row, 'volume');
+    capacity = Math.max(capacity, winter.slots, summer.slots);
   }
   return capacity;
 }

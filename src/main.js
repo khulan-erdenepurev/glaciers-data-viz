@@ -1,3 +1,5 @@
+import { createFormationMode } from './formation-mode.js';
+import { findZurich } from './annual-water.js';
 import { mountAtlasNavigation } from './atlas-navigation.js';
 import './style.css';
 import { iceFaces, waterFaces } from './season-materials.js';
@@ -20,11 +22,12 @@ const status = document.querySelector('#status');
 
 try {
   const [observations, cities, arenaRecords] = await Promise.all([loadGlaciers(), loadCities(), loadGlaciers(arenaGlaciers)]);
-  status.textContent = `Loaded ${observations.length} observations for ${glaciers.length} glaciers and water records for ${cities.length} Swiss municipalities.`;
+  status.textContent = `Loaded ${observations.length} observations for ${glaciers.length} glaciers and annual water use for Zürich.`;
   const orbit = createOrbit();
-  const story = mountWaterStory(cities, observations, orbit);
-  mountGlacierArena(document.querySelector('#arena'), arenaRecords);
-  const updateMap = mountGeographicExplorer(document.querySelector('#glacier-map'), observations, story);
+  const formationMode = createFormationMode();
+  const story = mountWaterStory(findZurich(cities), observations, orbit, formationMode);
+  mountGlacierArena(document.querySelector('#arena'), arenaRecords, formationMode);
+  const updateMap = mountGeographicExplorer(document.querySelector('#glacier-map'), observations, story, formationMode);
   status.classList.add('visually-hidden');
   mountAtlasNavigation(story, updateMap);
 } catch (error) {

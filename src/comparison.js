@@ -1,5 +1,6 @@
 import { waterEquivalentVolume } from './data.js';
 import { maxCubesPerPile } from './cube-layout.js';
+import { waterEquivalentCubeUnit } from './measurement-scale.js';
 import { cubeScale } from './scale-transition.js';
 
 export function glacierLoss(record) {
@@ -7,8 +8,7 @@ export function glacierLoss(record) {
   return Math.max(0, -waterEquivalentVolume(record.annual, record.area));
 }
 
-// A single unit keeps the smallest city estimate visible within the instance budget.
-export const comparisonVolumePerCube = 500_000;
+export const comparisonVolumePerCube = waterEquivalentCubeUnit;
 
 export function comparisonScale(annualCityVolumes, records) {
   const losses = records.map(glacierLoss).filter(value => value !== null);

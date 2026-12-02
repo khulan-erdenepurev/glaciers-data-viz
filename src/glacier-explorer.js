@@ -1,18 +1,18 @@
 import { scaleLinear, select, pointer } from 'd3';
+import { mountSeasonLegend } from './season-legend.js';
+import { bindFormationToggle } from './formation-mode.js';
 import { glaciers } from './data.js';
 import { municipalContext, nearestObservation, seasonalBalance, seasonalScale } from './seasonal-balance.js';
 
-const number = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3 });
+const number = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6 });
 const areaFormat = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 8 });
-const signed = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3, signDisplay: 'exceptZero' });
+const signed = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6, signDisplay: 'exceptZero' });
 const hydroYear = year => `${year - 1}/${String(year).slice(-2)}`;
 const value = (volume, units) => volume === null ? 'Unavailable' : `${signed.format(volume)} ${units}`;
 
-export function mountGlacierExplorer({ get, observations, cities, scene, signal, onSelection }) {
+export function mountGlacierExplorer({ get, observations, zurich, scene, signal, onSelection, formationMode }) {
   const glacier = get('explorer-glacier');
   const year = get('explorer-year');
-  const city = get('explorer-city');
-  const period = get('explorer-period');
   const timeline = select(get('explorer-timeline'));
   const byGlacier = new Map(glaciers.map(g => [g.id, observations.filter(row => row.glacierId === g.id)]));
   const annual = observations.map(row => row.annual).filter(Number.isFinite);
@@ -22,7 +22,6 @@ export function mountGlacierExplorer({ get, observations, cities, scene, signal,
   let record;
   let selectedYear = 2025;
   glacier.replaceChildren(...glaciers.map(g => new Option(g.name, g.id)));
-  city.replaceChildren(...cities.map(c => new Option(c.name, c.municipalityId)));
 
   function drawHistory() {
     const first = records[0].year, last = records.at(-1).year;
@@ -55,13 +54,9 @@ export function mountGlacierExplorer({ get, observations, cities, scene, signal,
   }
 
   function updateContext() {
-    const { water, ratio } = municipalContext(cities.find(c => c.municipalityId === city.value),
-      period.value, seasonalBalance(record).annual);
-    const meaning = water.period === 'monthly' && water.kind === 'derived' ? 'estimated monthly average, annual total ÷ 12'
-      : water.period === 'monthly' && water.kind === 'reported' ? 'observed month ' + water.end
-      : water.kind + ' ' + water.period + ' volume';
-    const amount = water.volumeM3 === null ? 'Municipality-only volume unavailable'
-      : `${number.format(water.volumeM3)} m³ · ${meaning}`;
+    const { water, ratio } = municipalContext(zurich, seasonalBalance(record).annual);
+    const amount = water.volumeM3 === null ? 'Zürich municipality volume unavailable'
+      : `Zürich · ${number.format(water.volumeM3)} m³ estimated annual water use`;
     const comparison = ratio === null ? (record.annual >= 0 && record.annual !== null
       ? 'No annual glacier net loss in this year.' : 'Loss ratio unavailable.')
       : `Annual glacier loss equals ${number.format(ratio)}× this consumption.`;
@@ -81,10 +76,10 @@ export function mountGlacierExplorer({ get, observations, cities, scene, signal,
       get(name + '-specific').textContent = value(season.balance, 'mm w.e.');
     }
     get('explorer-net').textContent = value(annual, 'm³');
-    get('explorer-scale').textContent = `1 cube = ${number.format(seasonalScale.volumePerCube)} m³ water equivalent · Glacier area ${next.area === null ? 'unavailable' : areaFormat.format(next.area) + ' km²'}`;
+    get('explorer-scale').textContent = `Glacier area ${next.area === null ? 'unavailable' : areaFormat.format(next.area) + ' km²'}`;
     get('explorer-measurement').textContent = `${hydroYear(next.year)} · Area ${next.area ?? 'unavailable'} km² · Annual net (winter + summer) ${value(next.annual, 'mm w.e.')}, or ${value(annual, 'm³')}.`;
     get('explorer-remainders').textContent = [['Winter', winter], ['Summer', summer]].map(([name, { cubes }]) =>
-      name + (cubes ? `: ${cubes.count} whole cubes, ${number.format(cubes.remainder)} m³ below one cube.` : ': volume unavailable.')).join(' ');
+      name + (cubes ? `: ${cubes.count} whole cubes, ${number.format(cubes.remainder)} m³ shown as a partial cube.` : ': volume unavailable.')).join(' ');
     timeline.selectAll('rect').classed('is-selected', r => r.year === selectedYear);
     timeline.select('.selected-year').attr('x1', x(selectedYear)).attr('x2', x(selectedYear));
     scene?.show([winter.volume, summer.volume], seasonalScale);
@@ -98,16 +93,12 @@ export function mountGlacierExplorer({ get, observations, cities, scene, signal,
     showYear(nearestObservation(records, selectedYear));
   }
 
-  function notify() {
-    onSelection(glacier.value, city.value, period.value);
-  }
-  glacier.addEventListener('change', () => { loadHistory(); notify(); }, { signal });
+  mountSeasonLegend(get('seasonal-legend'));
+  bindFormationToggle(get('seasonal-formations'), formationMode, mode => scene?.setFormation(mode), signal);
+  glacier.addEventListener('change', () => { loadHistory(); onSelection(glacier.value); }, { signal });
   year.addEventListener('change', () => showYear(records[year.selectedIndex]), { signal });
   for (const [id, dir] of [['year-back', -1], ['year-forward', 1]]) {
     get(id).addEventListener('click', () => showYear(records[year.selectedIndex + dir]), { signal });
-  }
-  for (const control of [city, period]) {
-    control.addEventListener('change', () => { updateContext(); notify(); }, { signal });
   }
   function selectAtPointer(event) {
     const endYear = Math.round(x.invert(pointer(event, timeline.node())[0]));
@@ -150,11 +141,9 @@ export function mountGlacierExplorer({ get, observations, cities, scene, signal,
       const { winter, summer } = seasonalBalance(nearestObservation(byGlacier.get(glacierId), selectedYear));
       return [winter.volume, summer.volume];
     },
-    enter(glacierId, cityId, periodName, year) {
+    enter(glacierId, year) {
       if (year !== undefined) selectedYear = year;
       glacier.value = glacierId;
-      city.value = cityId;
-      period.value = periodName;
       loadHistory();
     },
   };

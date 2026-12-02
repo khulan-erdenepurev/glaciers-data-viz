@@ -8,6 +8,7 @@ import { glaciers, parseGlacierBalances } from '../src/data.js';
 import { municipalContext, nearestObservation, seasonalBalance, seasonalScale } from '../src/seasonal-balance.js';
 import { advancePiles, createPileSlots, maxCubesPerPile } from '../src/cube-layout.js';
 import { seasonalCubeY, seasonalFrame } from '../src/seasonal-frame.js';
+import { findZurich } from '../src/annual-water.js';
 import { parseSwissWater } from '../src/swiss-water.js';
 
 const read = path => readFileSync(new URL('../data/' + path, import.meta.url), 'utf8');
@@ -82,24 +83,17 @@ test('rapid seasonal retargets retain settled neighbours and finish with the lat
   assert.deepEqual(piles, [Array(28).fill(1), Array(60).fill(1)]);
 });
 
-test('historical explorer uses Swiss reference years, reports regional gaps and suppresses gain ratios', () => {
+test('historical explorer uses the annual Zürich reference and suppresses gain ratios', () => {
   const cities = parseSwissWater(...['swiss_water_observations', 'swiss_city_comparison_candidates', 'swiss_city_population']
     .map(file => read('processed/swiss_water_cleaned/' + file + '.csv')));
-  for (const city of cities) {
-    for (const period of ['annual', 'monthly']) {
-      const context = municipalContext(city, period, -122361375);
-      const gain = municipalContext(city, period, 100000);
-      assert.equal(gain.ratio, null);
-      assert.equal(gain.water.volumeM3, context.water.volumeM3);
-      assert.equal(context.water.year, city.reference.year);
-      if (['2701', '6621'].includes(city.municipalityId)) {
-        assert.equal(context.water.kind, 'unavailable');
-        assert.equal(context.ratio, null);
-      } else {
-        assert.equal(context.ratio, 122361375 / context.water.volumeM3);
-      }
-    }
-  }
+  const zurich = findZurich(cities.toReversed());
+  assert.equal(zurich.municipalityId, '0261');
+  const context = municipalContext(zurich, -122361375);
+  assert.equal(context.water.year, 2025);
+  assert.equal(context.water.period, 'annual');
+  assert.equal(context.water.volumeM3, 42_166_614.05);
+  assert.equal(context.ratio, 122361375 / 42_166_614.05);
+  assert.equal(municipalContext(zurich, 100000).ratio, null);
 });
 
 test('seasonal cubes meet the same world plane and remain in frame at every yaw', () => {
