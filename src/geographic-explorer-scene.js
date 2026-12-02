@@ -115,6 +115,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
     return pile;
   });
   const storySlots = createPileSlots(data.storyCapacity);
+  const storyTowerSlots = createTowerSlots(data.storyCapacity);
   const arrival = new Vector3();
   let handoff;
   const piles = new Map();
@@ -224,7 +225,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer) 
         for (let index = 0; index < Math.ceil(values.length * amountVisible); index++) {
           const amount = values[index];
           if (!amount) continue;
-          const slot = storySlots[index];
+          const slot = interpolateSlot(storySlots[index],storyTowerSlots[index],handoff.layout ?? 0);
           const size = edge * unitScale;
           const liftScale = Math.min(edge / 0.26, handoff.halfHeight * 0.22);
           const lift = (1 - amount) ** 2 * (0.85 + (index % 7) * 0.12) * liftScale * unitScale;

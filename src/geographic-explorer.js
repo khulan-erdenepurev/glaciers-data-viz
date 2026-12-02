@@ -111,7 +111,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   function renderReadings() {
     const seasonYear = `${state.year - 1}/${String(state.year).slice(-2)}`;
     get('[data-map-year]').textContent = seasonYear;
-    year.setAttribute('aria-valuetext', `${seasonYear}, ${counts.get(state.year) ?? 0} glaciers observed`);
+    year.setAttribute('aria-valuetext', `${seasonYear}, ${counts.get(state.year) ?? 0} glacier${counts.get(state.year) === 1 ? '' : 's'} observed`);
     coverage.style.setProperty('--playhead', (state.year - +year.min) / (+year.max - +year.min));
     get('.map-reading').textContent = `${counts.get(state.year) ?? 0} of ${formations.length} glaciers observed`;
     get('tbody').replaceChildren(...formations.map(({ name, seasons, annual, area }) => {

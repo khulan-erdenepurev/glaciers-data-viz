@@ -92,7 +92,8 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
 
   function settledFrame(scale, count, aspect) {
     if (!scale) return { center: new Vector3(), halfHeight: 2.6 };
-    return chapterFrame(slots, scale.frameCount ?? scale.annualCount ?? count, edge * scale.edgeRatio, aspect,
+    const n = scale.frameCount ?? scale.annualCount ?? count;
+    return chapterFrame(seasonSlots([n]), n, edge * scale.edgeRatio, aspect,
       scale.comparison ? separation(scale) : 0);
   }
 
@@ -194,7 +195,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     let instance = 0;
     function place(index, amount, scale, offset = 0) {
       if (amount <= 0) return;
-      const { x, y, z } = slots[index];
+      const { x, y, z } = interpolateSlot(slots[index], towerSlots[index], layout);
       const size = edge * scale;
       const spacing = size * 1.045;
       const liftScale = Math.min(scale, halfHeight * 0.22);
@@ -289,9 +290,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     mesh.instanceMatrix.needsUpdate = true;
     renderer.domElement.dataset.activeCubes = String(instance + (seasonal || seasonalPose ? seasonMeshes.reduce((total, pile) => total + pile.count, 0) : 0));
     renderer.domElement.dataset.cameraHalfHeight = String(halfHeight);
-    renderer.domElement.dataset.formationProgress = seasonal ? layout.toFixed(4) : '';
+    renderer.domElement.dataset.formationProgress = layout.toFixed(4);
     renderer.render(scene, camera);
-    return (seasonal && layout !== layoutTarget) || (contextVisibility > 0 && displayedPopulation !== population) || Math.abs(Math.log(halfHeight / desired.halfHeight)) > 0.0001 || center.distanceTo(desired.center) > 0.001;
+    return (layout !== layoutTarget) || (contextVisibility > 0 && displayedPopulation !== population) || Math.abs(Math.log(halfHeight / desired.halfHeight)) > 0.0001 || center.distanceTo(desired.center) > 0.001;
 
   }
 
@@ -484,9 +485,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     renderer, show, scrubScale, scrubComparison, scrubSeasons, dispose,
     setFormation(mode) {
       layoutTarget = Number(mode === 'tower');
-      if (activeScale?.seasonal && visible) {
-        animatingPair = true;
-        animatePiles();
+      if (activeScale && visible) {
+        if (scrubState || comparisonPose || seasonalPose) animate(elapsed => draw(elapsed));
+        else { animatingPair = Boolean(activeScale.comparison || activeScale.seasonal); animatePiles(); }
       }
     },
     setVisible(value) {
@@ -513,7 +514,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
         direction: view.direction.clone(),
         right: view.right.clone(),
         separation: separation(activeScale),
-        edge: edge * edgeRatio,
+        edge: edge * edgeRatio, layout,
         unit: activeScale.volumePerCube,
         piles: progress.map(pile => [...pile]),
       };

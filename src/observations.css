@@ -1,0 +1,11 @@
+@import "./exhibition-tokens.css";
+.observations main {max-width:64rem;padding:4vw;margin:auto}
+.observations h1 {font:400 clamp(38px,5vw,76px)/1 var(--display);letter-spacing:-.045em}
+.observations .panel {background:transparent;border:0;border-top:1px solid var(--rule);padding-block:1rem}
+.observations .grid .tick line {stroke:var(--rule)}
+.observations .winter {color:#c5d2db}.observations .summer {color:#849eaf}.observations .annual {color:var(--ink)}
+.observations td {border-color:var(--rule)}
+
+.observations {background:var(--paper);color:var(--ink)}
+.observations select {background:var(--field);color:var(--ink)}
+.observations th {background:var(--field)}

@@ -1,0 +1,9 @@
+:root {
+  color-scheme:dark;
+  --paper:#080e14; --ink:#edf4f6; --muted:#a4b7c3; --accent:#84cfff; --rule:#334450;
+  --panel:#111d26f5; --frost:#15222d; --field:#0e1922; --scene-bg:#080e14;
+  --workspace-surface:var(--paper); --workspace-panel:var(--panel);
+  --display:Georgia,'Times New Roman',serif; --sans:'Helvetica Neue',Arial,sans-serif;
+  --mono:ui-monospace,Menlo,monospace; --radius:2px; --pill:2px; --bar:66px;
+  --gutter:clamp(25px,6vw,100px); --motion:180ms;
+}

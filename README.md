@@ -64,3 +64,11 @@ python3 scripts/prepare-glacier-map.py /path/to/swissBOUNDARIES3D_1_5_LV95_LN02.
 The seven navigation stops share a viewport. Scroll through the guided chapters or select a chapter in the header. Each chapter has a shareable hash URL. Screen 05 supports dragging the historical chart and playing observed years. The map timeline advances in calendar years and shows coverage for each year. Click a formation or its name to focus, and choose **All glaciers** to restore the overview. Expanded and full-screen views retain the active map selection, year and camera.
 
 Choose **Explore in 3D** in the arena to enable drag rotation, wheel or pinch zoom, and keyboard controls (arrows and +/−). **Reset view** restores the initial projection. **Return to page** or Escape releases the camera for ordinary scrolling.
+
+### Opening narrative and Aletsch relief
+
+The introductory question, Aletsch relief, storage estimate and household question share the narrative scroll position. The vertical chapter rail supports direct links and keyboard activation. Skip narration enters the map workspace.
+
+The presentation mesh uses the largest connected polygon of SGI 2023 glacier B36-26. Surface elevations are interpolated from the six nearest occupied 160 m survey cells using inverse squared distance and the archived radar files’ DEM column. The display exaggerates relief by 1.6×. Rebuild the compact mesh with `node scripts/prepare-aletsch.mjs` using the bundled source files and SQLite CLI. The wireframe interior is illustrative.
+
+The opening estimate uses the published 2016 ice volume of 11.70 km³ and an assumed bulk ice-to-water density ratio of 0.90, yielding approximately 10.5 billion m³ of water equivalent. This historical storage estimate is independent of the later annual balance calculations. [Grab et al., Table 2](https://doi.org/10.1017/jog.2021.55) · [Glaciological glossary, density](https://wgms.ch/downloads/Cogley_etal_2011.pdf)

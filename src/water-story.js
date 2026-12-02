@@ -1,3 +1,4 @@
+import { bindFormationToggle } from './formation-mode.js';
 import { revealBetween } from './narrative-handoff.js';
 import { bindOrbit } from './orbit.js';
 import { mountGlacierExplorer } from './glacier-explorer.js';
@@ -9,23 +10,14 @@ import { comparisonScale, glacierLoss, lossRatio } from './comparison.js';
 import { glaciers } from './data.js';
 
 const chapters = [
-  { title: 'How much water does one person use?', lead: 'See how one Zürich resident’s water use adds up over time.', label: 'Water used' },
-  { title: 'When a building shares the tap', lead: 'Add ten residents with every floor and watch water use accumulate.', label: 'Apartment water use' },
+  { title: 'One resident, one year.', lead: 'Annual water use for one Zürich resident, estimated from the municipal daily rate.', label: 'Water used' },
+  { title: 'Under one roof.', lead: 'An apartment community, measured at the same household scale.', label: 'Apartment water use' },
   { title: 'Water for an entire city', lead: 'Apply the same water-use rate across the municipality of Zürich.', label: 'Zürich water use' },
   { title: 'City water use. Glacier loss.', lead: 'Compare Zürich’s annual water use with a glacier’s annual net loss on the same scale.', label: 'Zürich water use' },
   { title: 'Seasonal glacier balances', lead: 'Follow winter accumulation and summer loss through the observed years.' },
 ];
 const residentCounts = [40, 50, 60, 70, 80];
 const format = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3 });
-
-function makeFigures(container, count, className) {
-  while (container.childElementCount > count) container.lastElementChild.remove();
-  while (container.childElementCount < count) {
-    const figure = document.createElement('span');
-    figure.className = className;
-    container.append(figure);
-  }
-}
 
 export function mountWaterStory(zurich, observations, orbit, formationMode) {
   const story = document.querySelector('#story');
@@ -44,6 +36,9 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
   const controller = new AbortController();
   const { signal } = controller;
 
+  const header = story.querySelector('.chapter-header');
+  const measureHeader = new ResizeObserver(() => story.style.setProperty('--header-height', header.offsetHeight + 'px'));
+  measureHeader.observe(header);
   let chapter = -1;
   let residents = 40;
   let scene;
@@ -84,6 +79,7 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
       glacierSelect.value = glacierId;
     },
   });
+  bindFormationToggle(get('story-formation'), formationMode, mode => scene?.setFormation(mode), signal);
   function comparisonState() {
     const record = comparisonRecords.find(row => row.glacierId === glacier.id);
     const loss = glacierLoss(record);
@@ -106,6 +102,7 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
   }
 
   function drawTransition({ fromIndex, fraction }, animateValues = false) {
+    story.style.setProperty('--city-emergence', Math.max(0,Math.min(1,fromIndex+fraction-1)));
     scene?.setContext(Math.min(2, fromIndex + fraction), residents);
     if (fromIndex === 3) {
       comparisonLayout(1);
@@ -156,10 +153,8 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
     const water = chapter >= 2 ? zurichWater : null;
     scene?.setContext(Math.min(chapter, 2), residents);
     if (chapter === 1) {
-      const floors = residents / 10;
-      makeFigures(get('resident-icons'), residents, 'person-glyph');
-      makeFigures(get('building-floors'), floors, 'building-floor');
-      get('building-caption').textContent = `${residents} residents · ${floors} illustrative floors`;
+      get('chapter-lead').textContent = residents + ' residents use ' + residents + ' times the annual water of one Zürich resident.';
+
     }
     if (chapter >= 2) {
       get('city-map').textContent = zurich.name;
@@ -183,7 +178,8 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
     get('water-basis').textContent = volume === null ? 'Municipality-wide figure unavailable' : basis;
     get('cube-unit').textContent = water
       ? `Shared Zürich and glacier scale · 1 cube = ${format.format(volumePerCube)} m³ w.e.`
-      : `Household reference scale · 1 cube = ${format.format(volumePerCube)} m³`;
+      : `Household reference scale · 1 cube = ${format.format(volumePerCube)} m³ · ${format.format(volumePerCube*1000)} litres`;
+    get('unit-remainder').textContent = volume === null ? 'Unavailable' : cubes + ' full cubes + ' + format.format(remainder) + ' m³ remainder';
     get('cube-accounting').textContent = volume === null ? '' : `${cubes} whole cubes represent ${format.format(represented)} m³. Remainder ${format.format(remainder)} m³.`;
     get('water-definition').hidden = !(water || residentIndicator);
     if (water) {
@@ -214,7 +210,7 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
     chapter = index;
     story.dataset.chapter = steps[index].id;
     get('chapter-title').textContent = chapters[index].title;
-    story.querySelector('.chapter-index').textContent = '0' + (index+1) + (index < 4 ? ' / Water use and scale' : ' / Seasonal record');
+    story.querySelector('.chapter-index').textContent = index < 4 ? 'Annual water use / Zürich' : 'Seasonal record / GLAMOS';
     get('chapter-lead').textContent = chapters[index].lead;
     get('story-method').open = false;
     contexts.forEach((context, i) => { context.hidden = i !== index; });
@@ -322,6 +318,7 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
   if (import.meta.hot) {
     import.meta.hot.dispose(() => {
       controller.abort();
+      measureHeader.disconnect();
 
       scene?.dispose();
     });
@@ -329,6 +326,7 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
 
   return {
     syncScroll,
+    revealIndividual(t) { const to = chapterVolume(0); scene?.scrubScale(t,{...to,count:0},to); },
     renderer: scene?.renderer,
     limit: sharedScale.limit,
     setVisible: value => scene?.setVisible(value),

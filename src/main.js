@@ -14,6 +14,7 @@ import { mountWaterStory } from './water-story.js';
 import './atlas.css';
 import './geographic-explorer.css';
 import './editorial.css';
+import './exhibition.css';
 
 document.documentElement.style.setProperty('--ice-cube', iceFaces[4]);
 document.documentElement.style.setProperty('--water-cube', waterFaces[4]);

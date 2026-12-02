@@ -3,22 +3,41 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Swiss glaciers and urban water use</title>
+    <title>Glacier Atlas — Water in ice</title>
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
-    <header class="atlas-bar"><a class="atlas-name" href="#individual">Glacier Atlas</a><nav class="chapter-nav" aria-label="Story chapters">
-              <a href="#individual">01 Individual</a>
-              <a href="#apartment">02 Apartment</a>
-              <a href="#city">03 Zürich</a>
-              <a href="#comparison">04 Comparison</a>
-              <a href="#glacier-map" class="explorer-link">Glacier Explorer ↗</a>
-              <a href="#explorer">Seasonal detail</a>
-              <a href="#arena">Glacier arena</a>
-            </nav><a class="data-link" href="./overview.html">Data ↗</a></header>
+    <header class="atlas-bar">
+      <a class="atlas-name" href="#opening"><span class="atlas-symbol" aria-hidden="true">◈</span> Glacier Atlas</a>
+      <a class="skip-story" href="#glacier-map" data-atlas-link>Skip narration ↗</a>
+      <nav class="chapter-nav" aria-label="Narrative progress">
+        <a href="#opening" aria-label="Opening"><span>01</span><b>Opening</b></a>
+        <a href="#aletsch" aria-label="Great Aletsch Glacier"><span>02</span><b>Great Aletsch Glacier</b></a>
+        <a href="#storage" aria-label="Stored water"><span>03</span><b>Stored water</b></a>
+        <a href="#human-scale" aria-label="Human scale"><span>04</span><b>Human scale</b></a>
+        <a href="#individual" aria-label="One resident"><span>05</span><b>One resident</b></a>
+        <a href="#apartment" aria-label="Apartment"><span>06</span><b>Apartment</b></a>
+        <a href="#city" aria-label="Zürich"><span>07</span><b>Zürich</b></a>
+        <a href="#comparison" aria-label="Annual loss"><span>08</span><b>Annual loss</b></a>
+        <a href="#glacier-map" aria-label="Glacier Explorer"><span>09</span><b>Glacier Explorer</b></a>
+      </nav>
+    </header>
+    <section id="prologue" aria-label="Water stored in ice">
+      <div class="relief-stage" aria-hidden="true"></div>
+      <div class="opening-copy opening-question"><small>Swiss Alps &nbsp; / &nbsp; Cryosphere</small><h2>How much water<br>is in <em>a glacier?</em></h2></div>
+      <div class="opening-copy relief-title"><small>Valais, Switzerland &nbsp; / &nbsp; SGI B36-26</small><h2>Great Aletsch<br><em>Glacier</em></h2><p>How much water is stored here?</p></div>
+      <div class="opening-copy storage-copy"><small>Stored water equivalent &nbsp; / &nbsp; 2016 estimate</small><h2>10.5 <em>billion m³</em></h2><p>The approximate volume of water stored as ice in the Great Aletsch Glacier in 2016.</p>
+      <details><summary>Estimate &amp; relief sources</summary><p>Grab et al. estimated 11.70 km³ of ice in 2016. Assuming a bulk ice density of 900 kg/m³ and water density of 1,000 kg/m³ gives 10.53 billion m³ of water equivalent. Annual balance measures the change in storage over one year.</p><p>The relief uses the main SGI 2023 outline and elevations interpolated from archived radar-profile DEM samples, with 1.6× vertical exaggeration. The interior is an abstract transition.</p><a href="https://doi.org/10.1017/jog.2021.55">Ice volume study</a> · <a href="https://wgms.ch/downloads/Cogley_etal_2011.pdf">Density convention</a> · <a href="https://doi.org/10.18750/icethickness.2020.r2020">Survey profiles</a> · <a href="https://doi.org/10.18750/inventory.sgi2023.r2026">Inventory</a></details></div>
+      <div class="opening-copy opening-question"><small>Water at the human scale</small><h2>How much water<br>do <em>you use?</em></h2></div>
+    </section>
+    <a class="continue-story" data-atlas-link href="#aletsch">↓ &nbsp; Scroll to continue</a>
     <main>
       <h1 class="visually-hidden">Swiss glacier and water atlas</h1>
       <p id="status" role="status">Loading observations…</p>
+      <div class="opening-stop" id="opening" aria-hidden="true"></div>
+<div class="opening-stop" id="aletsch" aria-hidden="true"></div>
+<div class="opening-stop" id="storage" aria-hidden="true"></div>
+<div class="opening-stop" id="human-scale" aria-hidden="true"></div>
       <div id="story" class="story" hidden>
         <div class="story-stage">
           <header class="chapter-header"><span class="chapter-index"></span>
@@ -29,7 +48,7 @@
           <div class="explorer-heading-slot">
             <section id="explorer-heading" class="explorer-heading" hidden aria-label="Glacier and hydrological year">
               <div>
-                <label for="explorer-glacier">Glacier</label>
+                <a class="workspace-return" data-atlas-link href="#glacier-map">← Glacier Explorer</a> <label for="explorer-glacier">Glacier</label>
                 <select id="explorer-glacier"></select>
               </div>
               <div>
@@ -49,15 +68,10 @@
           <div class="story-composition">
             <div id="chapter-context" class="chapter-context">
               <div id="individual-context">
-                <span class="person-glyph hero-person" aria-hidden="true"></span>
+
                 <p>One Zürich resident</p>
               </div>
               <div id="apartment-context" hidden>
-                <div class="apartment-figures">
-                  <div id="resident-icons" class="resident-icons" aria-hidden="true"></div>
-                  <div id="building-floors" class="building-floors" aria-hidden="true"></div>
-                </div>
-                <p id="building-caption"></p>
               </div>
               <div id="city-context" hidden>
                 <div id="city-map" class="city-map"></div>
@@ -123,7 +137,8 @@
               </div>
             </section>
             <aside class="story-notes">
-              <p id="cube-unit"></p>
+              <div class="unit-key"><i class="unit-cube" aria-hidden="true"></i><div><p id="cube-unit"></p><small id="unit-remainder"></small></div></div>
+              <div id="story-formation" class="formation-toggle" role="group" aria-label="Cube formation"><button data-formation="mountain" aria-pressed="true">Mountain</button><button data-formation="tower" aria-pressed="false">Tower</button></div>
               <p id="cube-scale-note" aria-hidden="true"></p>
               <details id="story-method">
                 <summary>Data &amp; method</summary>
@@ -152,7 +167,7 @@
     <section id="glacier-map" class="geographic-explorer" aria-labelledby="geographic-title">
       <header class="geographic-header">
         <div class="geographic-intro">
-          <a class="workspace-back" href="#comparison" data-atlas-link>← Back to story</a>
+          <a class="workspace-back" href="#comparison" data-atlas-link>← Back to story</a> <span class="workspace-links"><a href="#explorer" data-atlas-link>Seasonal detail</a> · <a href="#arena" data-atlas-link>Arena</a> · <a href="./overview.html">Data ↗</a></span>
           <h2 id="geographic-title" tabindex="-1">Glacier Explorer</h2>
           <p class="map-intro">Five glaciers on one water-equivalent scale.</p>
         </div>
@@ -233,6 +248,7 @@
       <div class="arena-inner">
 
         <header class="arena-header">
+          <a href="#glacier-map" data-atlas-link class="workspace-return">← Glacier Explorer</a>
           <p class="chapter-index" id="arena-kicker"></p>
           <h2 id="arena-title" tabindex="-1">06 · Five iconic Swiss glaciers</h2>
           <p>Winter accumulation and summer mass loss · <span id="arena-year-caption"></span></p>

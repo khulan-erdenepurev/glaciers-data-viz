@@ -1,0 +1,100 @@
+@import "./exhibition-tokens.css";
+body {background:var(--paper);color:var(--ink);font-family:var(--sans)}
+.atlas-bar {justify-content:space-between;display:flex;background:var(--paper);border:0}
+.atlas-name {display:flex;align-items:center;gap:10px;font:500 18px var(--sans);letter-spacing:-.035em}
+.atlas-symbol {font:26px Georgia;color:var(--accent)}
+.skip-story,.continue-story,.workspace-links a {color:var(--muted);text-decoration:none}
+.skip-story,.continue-story,.opening-copy small,.workspace-links {font:500 10px/1.5 var(--mono);letter-spacing:.08em}
+.skip-story {padding:10px 0;border-bottom:1px solid var(--rule)}
+.continue-story {position:fixed;z-index:8;bottom:20px;left:var(--gutter);color:var(--ink);padding:6px 0}
+body:is([data-view="arena"],[data-view="explorer"],[data-view="glacier-map"]) :is(.continue-story,.chapter-nav){display:none}
+body[data-view="glacier-map"] .skip-story {visibility:hidden}
+.chapter-nav {position:fixed;right:13px;top:50%;transform:translateY(-50%);width:auto;display:flex;flex-direction:column;gap:0;overflow:visible}
+.chapter-nav::before {content:"";position:absolute;right:9px;inset-block:15px;width:1px;background:var(--rule)}
+.chapter-nav a,.chapter-nav a[aria-current],.chapter-nav .explorer-link {position:relative;width:43px;height:34px;padding:0;display:flex;align-items:center;background:transparent;box-shadow:none;color:var(--muted);font:10px var(--mono);text-decoration:none}
+.chapter-nav a::after {content:"";position:absolute;right:6px;width:7px;height:7px;border-radius:50%;background:var(--paper);border:1px solid var(--muted)}
+.chapter-nav a[aria-current]::after {background:var(--accent);border-color:var(--accent);outline:1px solid #50758a;outline-offset:3px}
+.chapter-nav a span {opacity:0}.chapter-nav a[aria-current] span {opacity:1;color:var(--accent)}
+.chapter-nav b {display:none;position:absolute;right:100%;background:var(--field);padding:6px;font-weight:400;white-space:nowrap}
+.chapter-nav a:is(:hover,:focus-visible) b {display:block}
+.opening-stop {height:100vh}
+#prologue {position:fixed;inset:var(--bar) 0 0;z-index:3;pointer-events:none}
+.relief-stage,.relief-stage canvas {position:absolute;inset:0;width:100%;height:100%}
+.opening-copy {position:absolute;left:var(--gutter);right:var(--gutter);visibility:hidden}
+.opening-copy small,.chapter-index,.reading-label {text-transform:uppercase;letter-spacing:.15em;color:var(--accent)}
+.opening-copy h2 {font:400 clamp(54px,7.9vw,140px)/.98 var(--display);letter-spacing:-.065em;margin:20px 0}
+.opening-copy em {font-weight:400;color:#b3d9f1}
+.opening-question {top:43%;transform:translateY(-50%);text-align:center}
+.relief-title {top:6%}.relief-title h2 {font-size:clamp(42px,4.8vw,90px)}
+.opening-copy p {color:var(--muted);font-size:clamp(14px,1.2vw,18px);max-width:37ch;line-height:1.5}
+.storage-copy {top:30%}
+.storage-copy details {pointer-events:auto;font:12px/1.4 var(--sans);display:table;max-width:min(100%,480px);color:var(--muted)}
+.storage-copy details[open] {background:var(--panel);position:relative;z-index:2;padding:12px;max-height:36vh;overflow:auto}
+.storage-copy details p {max-width:62ch;font-size:13px}
+summary,button,a,select {touch-action:manipulation}
+summary {cursor:pointer}
+.story:not([data-chapter=explorer]) .story-stage {padding-bottom:54px}
+.story:not([data-chapter=explorer]) #story-controls.story-inspector:not([hidden]) {bottom:50px;height:calc(var(--scene-bottom) - 60px)}
+.story-notes {border-top:1px solid var(--rule);padding-top:9px}
+.unit-key {display:flex;align-items:center;gap:9px}
+.unit-key .unit-cube {width:20px;height:22px;display:inline-block}
+.story:is([data-chapter=individual],[data-chapter=apartment]) #chapter-context>* {display:none}
+.story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {grid-column:1;text-align:left}
+.story:is([data-chapter=individual],[data-chapter=apartment]) .reading-controls {justify-content:start}
+#story-controls .primary-figure {font-weight:400}
+.workspace-links {display:inline-flex;gap:8px;margin-left:18px}
+:is(.formation-toggle,.geographic-modes,.map-time) {border-radius:2px}
+.formation-toggle button[aria-pressed=true]:not([hidden]),.geographic-modes button[aria-pressed=true]:not([hidden]),.map-time-actions [data-play]:not([hidden]),.story .story-explore,.geographic-labels button[aria-pressed=true]:not([hidden]),.arena-tools button[aria-pressed=true]:not([hidden]) {background:#255877;color:white}
+.geographic-labels button:not([hidden]) {color:var(--ink)}
+.arena {--quiet:var(--muted);--line:var(--rule)}
+.story[data-chapter=explorer] .story-composition,.arena .arena-plot,.geographic-stage {background:var(--field)}
+#arena th,#glacier-map th,.observations th {background:var(--field)}
+#season-axis span,.arena-zero span {color:var(--muted)}
+a:hover,summary:hover {color:var(--accent)}
+button:hover:not(:disabled),select:hover {border-color:var(--accent)}
+:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+@media(min-width:800px) {
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .story-stage>.chapter-header {position:absolute;top:14%;max-width:37%;z-index:3;pointer-events:none}
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .chapter-header h2 {font-size:clamp(44px,5.1vw,90px)}
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {position:fixed;left:var(--gutter);top:calc(var(--bar) + 14% + var(--header-height,200px) + 24px);max-width:34%;text-align:left}
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .story-notes {align-self:end;grid-row:2}
+}
+@media(max-width:760px) {
+ :root {--bar:49px;--gutter:18px;--scene-top:134px;--scene-bottom:200px}
+ .atlas-bar {display:flex;padding-top:0}
+ .chapter-nav {right:2px;gap:0}
+ .chapter-nav a {width:24px;height:27px;min-height:24px}
+ .chapter-nav a span {display:none}
+ body:not(.atlas-workspace body) .chapter-header {padding-right:16px}
+ .opening-copy h2 {font-size:clamp(46px,10vw,75px)}
+ .continue-story {bottom:5px;font-size:9px}
+ .story:not([data-chapter=explorer]) #story-controls.story-inspector:not([hidden]) {bottom:31px;height:calc(var(--scene-bottom) - 42px)}
+ .story-notes {gap:5px 10px}
+ .story-notes .unit-key {flex-basis:100%}
+ .workspace-links {font-size:9px;letter-spacing:0;margin-left:9px}
+ .geographic-header {padding-top:2px}
+ .story-reading #cube-values,.story-reading #glacier-value {font-size:clamp(16px,5vw,30px)}
+ .opening-question {right:30px;left:18px}
+}
+@media (max-height:580px) { .opening-copy h2 {font-size:clamp(30px,6vw,72px)} .storage-copy {top:8%} }
+@media(prefers-reduced-motion:reduce) {*,*::before,*::after {scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important} }
+
+#explorer-scale,#year-coverage,.orbit-controls,.season-readings small {color:var(--muted)}
+.unit-key small {display:block;color:var(--muted);font:11px/1.45 var(--mono)}
+.workspace-return {font:12px var(--mono)}
+#cube-render-status:empty {display:none}
+.relief-stage canvas {max-width:none}
+
+@media (max-width:760px) {
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .story-composition {grid-template-columns:minmax(0,calc(44% * var(--city-emergence,0))) minmax(0,1fr)}
+ .story:is([data-chapter=individual],[data-chapter=apartment]) #story-controls.story-inspector {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:end;height:auto}
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding-bottom:6px}
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading .reading-controls {grid-column:2;grid-row:1 / 4}
+ .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading>p {grid-column:1}
+}
+body:is([data-view=arena],[data-view=explorer]) .skip-story {display:none}
+
+@media (prefers-reduced-motion:no-preference) {
+ body[data-view=opening] .opening-question:nth-child(2) h2 {animation:opening-type 600ms ease-out both}
+ @keyframes opening-type {from {opacity:0;transform:translateY(8px)} to {opacity:1;transform:none}}
+}

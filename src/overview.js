@@ -3,6 +3,7 @@ import { renderCharts } from './charts.js';
 import { glaciers } from './data.js';
 import { loadGlaciers } from './load.js';
 import './style.css';
+import './observations.css';
 
 const status = document.querySelector('#status');
 const picker = select('#glacier');
