@@ -38,7 +38,6 @@ summary {cursor:pointer}
 .story-notes {border-top:1px solid var(--rule);padding-top:9px}
 .unit-key {display:flex;align-items:center;gap:9px}
 .unit-key .unit-cube {width:20px;height:22px;display:inline-block}
-.story:is([data-chapter=individual],[data-chapter=apartment]) #chapter-context>* {display:none}
 .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {grid-column:1;text-align:left}
 .story:is([data-chapter=individual],[data-chapter=apartment]) .reading-controls {justify-content:start}
 #story-controls .primary-figure {font-weight:400}
@@ -86,7 +85,6 @@ button:hover:not(:disabled),select:hover {border-color:var(--accent)}
 .relief-stage canvas {max-width:none}
 
 @media (max-width:760px) {
- .story:is([data-chapter=individual],[data-chapter=apartment]) .story-composition {grid-template-columns:minmax(0,calc(44% * var(--city-emergence,0))) minmax(0,1fr)}
  .story:is([data-chapter=individual],[data-chapter=apartment]) #story-controls.story-inspector {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:end;height:auto}
  .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding-bottom:6px}
  .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading .reading-controls {grid-column:2;grid-row:1 / 4}

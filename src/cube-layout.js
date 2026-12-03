@@ -17,13 +17,14 @@ export function quantifyVolume(volume, volumePerCube, limit = maxCubesPerPile) {
 
 export function createPileSlots(limit = maxCubesPerPile) {
   const slots = [];
-  const radius = limit > maxCubesPerPile ? 20 : 12;
+  const radius = limit > 17_000 ? Math.ceil(Math.cbrt(limit) * 1.6) : limit > maxCubesPerPile ? 20 : 12;
+  const layers = limit > 17_000 ? Math.ceil(radius * .85) : 12;
   for (let x = -radius; x <= radius; x++) {
     for (let z = -radius; z <= radius; z++) {
       // The same offset applies throughout a column so every upper cube has support.
       const noise = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
       const offset = noise - Math.floor(noise);
-      for (let y = 0; y < 12; y++) {
+      for (let y = 0; y < layers; y++) {
         const priority = Math.hypot(x * 0.9, z * 1.1) + y * 1.45 + offset * 0.85;
         slots.push({ x, y, z, priority });
       }

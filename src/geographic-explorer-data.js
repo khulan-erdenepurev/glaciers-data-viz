@@ -1,11 +1,13 @@
+import { gridCubePose } from './cube-grid.js';
+import { encodeIceStock } from './ice-stock.js';
 import { glaciers, waterEquivalentVolume } from './data.js';
-import { waterEquivalentCubeUnit } from './measurement-scale.js';
-import { measureCubes } from './cube-layout.js';
+import { waterCubeEdge, waterEquivalentCubeUnit } from './measurement-scale.js';
+import { createPileSlots, createTowerSlots, measureCubes } from './cube-layout.js';
 
 export const defaultMapYear = 2025;
+export const defaultExplorerArrangement = 'comparison';
 export const mapVolumePerCube = waterEquivalentCubeUnit;
-export const mapCubeSize = 0.23;
-export const mapCubeSpacing = 1.045;
+export const mapCubeSize = waterCubeEdge;
 
 // Translate and uniformly scale LV95 metres. East is +X and north is −Z.
 export function lv95ToScene([easting, northing]) {
@@ -35,17 +37,7 @@ export function mapSlotIndex(season, index) {
 }
 
 export function mapCubePose(slot, sign, progress, fraction = 1) {
-  const size = mapCubeSize * Math.cbrt(fraction);
-  const radius = size / 2;
-  const base = slot.y * mapCubeSize;
-  // At rest the face nearest the plane is exactly at zero for the base layer.
-  // The shader clips the part still on the other side of the plane as it grows.
-  return {
-    x: slot.x * mapCubeSize * mapCubeSpacing,
-    y: sign * ((base + size) * progress - radius),
-    z: slot.z * mapCubeSize * mapCubeSpacing,
-    size,
-  };
+  return gridCubePose(slot, mapCubeSize, sign, fraction, progress);
 }
 
 export function createGeographicExplorerData(geography, observations) {
@@ -60,15 +52,35 @@ export function createGeographicExplorerData(geography, observations) {
     const [winter, summer] = mapSeasons(record);
     return winter.sign && winter.sign === summer.sign ? winter.slots + summer.slots : Math.max(winter.slots, summer.slots);
   }));
+  // A single, fixed map magnification leaves clearance where nearby glaciers
+  // have wide cube footprints. The same transform applies to every LV95 point.
+  const mountain = createPileSlots(slotCapacity), tower = createTowerSlots(slotCapacity);
+  const radii = new Map();
+  for (const row of observations) {
+    const occupied = mapSeasons(row).flatMap(part => Array.from({ length: part.slots }, (_, i) => mapSlotIndex(part, i)));
+    radii.set(`${row.year}/${row.glacierId}`, occupied.reduce((radius, index) => Math.max(radius,
+      ...[mountain[index], tower[index]].map(({ x, z }) => Math.hypot(Math.abs(x) + .5, Math.abs(z) + .5) * mapCubeSize)), 0));
+  }
+  let mapMagnification = 1;
+  for (const year of new Set(observations.map(record => record.year))) {
+    for (const [i, a] of locations.entries()) for (const b of locations.slice(i + 1)) {
+      const radiusA = radii.get(`${year}/${a.id}`) ?? 0;
+      const radiusB = radii.get(`${year}/${b.id}`) ?? 0;
+      if (!radiusA || !radiusB) continue;
+      const distance = Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z);
+      mapMagnification = Math.max(mapMagnification, (radiusA + radiusB + mapCubeSize) / distance);
+    }
+  }
   const polygons = geography.polygons.map(polygon => polygon.map(ring => ring.map(lv95ToScene)));
 
   function formationsFor(year) {
     return locations.map(glacier => {
       const record = records.get(`${year}/${glacier.id}`);
-      return { ...glacier, seasons: mapSeasons(record), area: record?.area ?? null,
+      return { ...glacier, seasons: mapSeasons(record), stock: encodeIceStock(record), area: record?.area ?? null,
         annual: waterEquivalentVolume(record?.annual ?? null, record?.area) };
     });
   }
 
-  return { polygons, glacierCount: locations.length, slotCapacity, formationsFor };
+  const stockCapacity = Math.max(1, ...observations.map(record => encodeIceStock(record).slots));
+  return { mapMagnification, stockCapacity, polygons, glacierCount: locations.length, slotCapacity, formationsFor };
 }

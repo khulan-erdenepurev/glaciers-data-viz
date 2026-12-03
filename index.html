@@ -16,9 +16,9 @@
         <a href="#storage" aria-label="Stored water"><span>03</span><b>Stored water</b></a>
         <a href="#human-scale" aria-label="Human scale"><span>04</span><b>Human scale</b></a>
         <a href="#individual" aria-label="One resident"><span>05</span><b>One resident</b></a>
-        <a href="#apartment" aria-label="Apartment"><span>06</span><b>Apartment</b></a>
-        <a href="#city" aria-label="Zürich"><span>07</span><b>Zürich</b></a>
-        <a href="#comparison" aria-label="Annual loss"><span>08</span><b>Annual loss</b></a>
+        <a href="#city" aria-label="Zürich"><span>06</span><b>Zürich</b></a>
+        <a href="#switzerland" aria-label="Switzerland"><span>07</span><b>Switzerland</b></a>
+        <a href="#comparison" aria-label="Zürich vs. five glaciers"><span>08</span><b>Zürich vs. five glaciers</b></a>
         <a href="#glacier-map" aria-label="Glacier Explorer"><span>09</span><b>Glacier Explorer</b></a>
       </nav>
     </header>
@@ -26,8 +26,8 @@
       <div class="relief-stage" aria-hidden="true"></div>
       <div class="opening-copy opening-question"><small>Swiss Alps &nbsp; / &nbsp; Cryosphere</small><h2>How much water<br>is in <em>a glacier?</em></h2></div>
       <div class="opening-copy relief-title"><small>Valais, Switzerland &nbsp; / &nbsp; SGI B36-26</small><h2>Great Aletsch<br><em>Glacier</em></h2><p>How much water is stored here?</p></div>
-      <div class="opening-copy storage-copy"><small>Stored water equivalent &nbsp; / &nbsp; 2016 estimate</small><h2>10.5 <em>billion m³</em></h2><p>The approximate volume of water stored as ice in the Great Aletsch Glacier in 2016.</p>
-      <details><summary>Estimate &amp; relief sources</summary><p>Grab et al. estimated 11.70 km³ of ice in 2016. Assuming a bulk ice density of 900 kg/m³ and water density of 1,000 kg/m³ gives 10.53 billion m³ of water equivalent. Annual balance measures the change in storage over one year.</p><p>The relief uses the main SGI 2023 outline and elevations interpolated from archived radar-profile DEM samples, with 1.6× vertical exaggeration. The interior is an abstract transition.</p><a href="https://doi.org/10.1017/jog.2021.55">Ice volume study</a> · <a href="https://wgms.ch/downloads/Cogley_etal_2011.pdf">Density convention</a> · <a href="https://doi.org/10.18750/icethickness.2020.r2020">Survey profiles</a> · <a href="https://doi.org/10.18750/inventory.sgi2023.r2026">Inventory</a></details></div>
+      <div class="opening-copy storage-copy"><small>Stored water equivalent &nbsp; / &nbsp; 2016 estimate</small><h2>10.5 <em>billion m³</em></h2><div class="storage-litres">10.5 trillion litres</div><p>The approximate volume of water stored as ice in the Great Aletsch Glacier in 2016.</p>
+      <details><summary>Estimate &amp; relief sources</summary><p>Grab et al. estimated 11.70 km³ of ice in 2016. Assuming a bulk ice density of 900 kg/m³ and water density of 1,000 kg/m³ gives 10.53 billion m³ (10.53 trillion litres) of water equivalent. Annual balance measures the change in storage over one year.</p><p>The relief uses the main SGI 2023 outline and elevations interpolated from archived radar-profile DEM samples, with 1.6× vertical exaggeration. The interior is an abstract transition.</p><a href="https://doi.org/10.1017/jog.2021.55">Ice volume study</a> · <a href="https://wgms.ch/downloads/Cogley_etal_2011.pdf">Density convention</a> · <a href="https://doi.org/10.18750/icethickness.2020.r2020">Survey profiles</a> · <a href="https://doi.org/10.18750/inventory.sgi2023.r2026">Inventory</a></details></div>
       <div class="opening-copy opening-question"><small>Water at the human scale</small><h2>How much water<br>do <em>you use?</em></h2></div>
     </section>
     <a class="continue-story" data-atlas-link href="#aletsch">↓ &nbsp; Scroll to continue</a>
@@ -43,7 +43,6 @@
           <header class="chapter-header"><span class="chapter-index"></span>
 
             <h2 id="chapter-title" tabindex="-1"></h2><p id="chapter-lead"></p>
-            <div class="chapter-preview" aria-hidden="true"><span class="chapter-index" id="incoming-index"></span><p id="incoming-title"></p><p id="incoming-lead"></p></div>
           </header>
           <div class="explorer-heading-slot">
             <section id="explorer-heading" class="explorer-heading" hidden aria-label="Glacier and hydrological year">
@@ -66,18 +65,6 @@
             </section>
           </div>
           <div class="story-composition">
-            <div id="chapter-context" class="chapter-context">
-              <div id="individual-context">
-
-                <p>One Zürich resident</p>
-              </div>
-              <div id="apartment-context" hidden>
-              </div>
-              <div id="city-context" hidden>
-                <div id="city-map" class="city-map"></div>
-                <p id="city-population"></p>
-              </div>
-            </div>
             <div id="cube-stage"></div>
             <div id="season-axis" hidden aria-hidden="true"><span>Zero plane</span></div>
           </div>
@@ -107,7 +94,7 @@
               <summary>Measurement details and source</summary>
               <p id="explorer-measurement"></p>
               <p id="explorer-remainders"></p>
-              <p>Winter and summer show seasonal change in water equivalent. Glacier area converts each millimetre of balance over one km² into 1,000 m³. These observations describe changes in stored mass. Remaining ice and river runoff are different quantities.</p>
+              <p>Winter and summer show seasonal change in water equivalent. Glacier area converts each millimetre of balance over one km² into 1,000 m³ (1 million litres). These observations describe changes in stored mass. Remaining ice and river runoff are different quantities.</p>
               <p>Source · GLAMOS fixed-date glacier mass balances, release 2025.</p>
             </details>
             <details>
@@ -121,23 +108,9 @@
               <p class="reading-label" id="water-reading-label"></p>
               <p class="primary-figure" id="cube-values" aria-live="polite"></p>
               <p class="reading-caption" id="water-basis"></p>
-              <div class="reading-controls">
-                <div id="subject-controls" class="story-control" hidden>
-                  <label for="story-subject">Residents</label>
-                  <select id="story-subject"></select>
-                </div>
-              </div>
-            </section>
-            <section class="story-reading loss-reading" id="comparison-reading" aria-label="Glacier net loss" hidden>
-              <p class="reading-label">Glacier net loss</p>
-              <p class="primary-figure" id="glacier-value" aria-live="polite"></p>
-              <p class="reading-caption">Water equivalent · 2024/25</p>
-              <div id="glacier-controls" class="story-control">
-                <label for="story-glacier">Glacier</label><select id="story-glacier"></select>
-              </div>
             </section>
             <aside class="story-notes">
-              <div class="unit-key"><i class="unit-cube" aria-hidden="true"></i><div><p id="cube-unit"></p><small id="unit-remainder"></small></div></div>
+              <div class="story-legend cube-legend"><div id="cube-unit"></div><small id="unit-remainder"></small></div>
               <div id="story-formation" class="formation-toggle" role="group" aria-label="Cube formation"><button data-formation="mountain" aria-pressed="true">Mountain</button><button data-formation="tower" aria-pressed="false">Tower</button></div>
               <p id="cube-scale-note" aria-hidden="true"></p>
               <details id="story-method">
@@ -145,19 +118,15 @@
                 <div>
                   <p id="cube-accounting"></p>
                   <p id="water-definition" hidden><span id="water-provenance"></span> <a id="water-source">Water source</a></p>
-                  <p id="comparison-values" hidden></p>
                 </div>
               </details>
-              <a href="#glacier-map" class="story-explore" data-atlas-link>Explore the glaciers <span aria-hidden="true">→</span></a>
             </aside>
-            <div class="reading-preview loss-preview" aria-hidden="true"><p class="reading-label">Glacier net loss</p><p id="incoming-loss" class="primary-figure"></p><p class="reading-caption">Water equivalent · 2024/25</p></div>
-            <div class="reading-preview water-preview" aria-hidden="true"><p id="incoming-reading-label" class="reading-label"></p><p id="incoming-value" class="primary-figure"></p><p id="incoming-basis" class="reading-caption"></p></div>
           </div>
         </div>
         <div class="story-track" aria-hidden="true">
           <div class="story-step" id="individual"></div>
-          <div class="story-step" id="apartment"></div>
           <div class="story-step" id="city"></div>
+          <div class="story-step" id="switzerland"></div>
           <div class="story-step" id="comparison"></div>
           <div class="story-step" id="explorer" hidden></div>
         </div>
@@ -165,23 +134,47 @@
     </main>
     <div id="map-stop" class="atlas-stop" aria-hidden="true"></div>
     <section id="glacier-map" class="geographic-explorer" aria-labelledby="geographic-title">
+      <header class="narrative-water-header" hidden>
+        <p class="chapter-index"></p><h2 tabindex="-1"></h2><p class="narrative-water-lead"></p>
+      </header>
       <header class="geographic-header">
         <div class="geographic-intro">
-          <a class="workspace-back" href="#comparison" data-atlas-link>← Back to story</a> <span class="workspace-links"><a href="#explorer" data-atlas-link>Seasonal detail</a> · <a href="#arena" data-atlas-link>Arena</a> · <a href="./overview.html">Data ↗</a></span>
+          <a class="workspace-back" href="#comparison" data-atlas-link>← Back to story</a>
+          <details class="exploration-menu">
+            <summary>Explore further</summary>
+            <div class="exploration-options">
+              <a href="#explorer" data-atlas-link data-seasonal-detail>
+                <span class="mode-preview seasonal-preview" aria-hidden="true"><i></i><i></i></span>
+                <span><strong>Seasonal detail</strong><small>See winter accumulation and summer ablation for one glacier.</small><b>Open seasonal detail ↗</b></span>
+              </a>
+              <a href="#arena" data-atlas-link data-arena-detail>
+                <span class="mode-preview arena-preview" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <span><strong>Glacier Arena</strong><small>Compare five glaciers on a single scale across observed years.</small><b>Open glacier arena ↗</b></span>
+              </a>
+              <a href="./overview.html" class="observations-link">Historical observations ↗</a>
+            </div>
+          </details>
           <h2 id="geographic-title" tabindex="-1">Glacier Explorer</h2>
           <p class="map-intro">Five glaciers on one water-equivalent scale.</p>
         </div>
         <div class="geographic-tools">
           <div class="geographic-modes" role="group" aria-label="Glacier arrangement">
-            <button type="button" data-map-mode="map" aria-pressed="true">Map</button>
-            <button type="button" data-map-mode="comparison" aria-pressed="false">Comparison</button>
+            <button type="button" data-map-mode="map" aria-pressed="false">Explore on map</button>
+            <button type="button" data-map-mode="comparison" aria-pressed="true">Comparison</button>
           </div>
           <button type="button" data-map-reset disabled>Reset camera</button>
           <button type="button" data-map-full aria-pressed="false">Full screen</button>
         </div>
       </header>
       <div class="geographic-body">
-        <p class="handoff-note" hidden></p>
+        <div class="narrative-water-readings" hidden>
+          <div data-story-water="zurich">
+            <span>Zürich / annual estimate</span><strong></strong>
+            <details><summary>Exact volume &amp; source</summary><p data-story-water-exact></p><a data-story-city-source>Zürich municipal indicator ↗</a></details>
+          </div>
+          <div data-story-water="swiss"><span>Switzerland / 2024 public supply</span><strong></strong></div>
+          <a data-story-water-source href="https://dam-api.bfs.admin.ch/hub/api/dam/assets/36768514/master#page=2">Swiss Federal Statistical Office ↗</a>
+        </div>
         <div class="formation-toggle map-formation" role="group" aria-label="Cube formation">
           <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
           <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
@@ -195,8 +188,8 @@
           <label class="map-selection" for="map-glacier">Glacier
             <select id="map-glacier"><option value="">All glaciers</option></select>
           </label>
-          <div data-map-legend class="season-legend"></div>
-        </div>
+          </div>
+        <aside data-map-legend class="season-legend"></aside>
         <div class="geographic-inspector">
           <details class="map-selection-reading" aria-label="Selected glacier" hidden>
             <summary data-map-focus-name></summary>
@@ -205,17 +198,18 @@
               <div><dt>Summer</dt><dd data-map-summer></dd><dd class="cube-remainder" data-map-summer-cubes></dd></div>
               <div><dt>Annual net</dt><dd data-map-net></dd></div>
               <div><dt>Area</dt><dd data-map-area></dd></div>
+              <div><dt>Modelled ice stock</dt><dd data-map-stock></dd></div>
             </dl>
           </details>
           <details class="map-details">
             <summary>Measurements<span class="map-source-summary"> &amp; sources</span></summary>
             <div class="map-details-content">
               <a href="#explorer" class="map-season-link" data-atlas-link data-seasonal-detail>Open annual balance chart ↗</a>
-              <p>Signed balances in cubic metres of water equivalent (m³ w.e.). Positive change extends above zero. Negative change extends below. Smaller cubes show the remainder.</p>
+              <p>Signed water-equivalent volumes in cubic metres and litres. Positive change extends above zero. Negative change extends below. Outlined cells show the remainder as a proportional fill.</p>
               <div class="table-scroll">
                 <table>
                   <caption class="visually-hidden">Glacier measurements for the selected year</caption>
-                  <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual</th><th scope="col">Area (km²)</th></tr></thead>
+                  <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual</th><th scope="col">Area (km²)</th><th scope="col">Modelled stock</th></tr></thead>
                   <tbody></tbody>
                 </table>
               </div>
@@ -230,7 +224,7 @@
       </div>
       <section class="map-time" aria-labelledby="map-history-title">
         <div class="map-time-heading">
-          <h3 id="map-history-title">Seasonal mass balance through time</h3>
+          <h3 id="map-history-title">Annual net balance</h3>
           <div class="map-time-actions">
             <button data-restart type="button">Restart</button>
             <button data-play type="button">Play history</button>
@@ -240,7 +234,7 @@
         <div class="history-control">
           <div class="map-coverage" aria-hidden="true"></div>
           <input type="range" step="1" aria-label="Historical end year" aria-describedby="map-coverage-note">
-          <div class="history-scale"><span data-first></span><span id="map-coverage-note">Glaciers observed per year · gaps mark unavailable years</span><span data-last></span></div>
+          <div class="history-scale"><span data-first></span><span id="map-coverage-note">Observed glacier volumes · gaps mark unavailable years</span><span data-last></span></div>
         </div>
       </section>
     </section>
@@ -251,7 +245,7 @@
           <a href="#glacier-map" data-atlas-link class="workspace-return">← Glacier Explorer</a>
           <p class="chapter-index" id="arena-kicker"></p>
           <h2 id="arena-title" tabindex="-1">06 · Five iconic Swiss glaciers</h2>
-          <p>Winter accumulation and summer mass loss · <span id="arena-year-caption"></span></p>
+          <p><span id="arena-quantity-caption">Winter accumulation and summer mass loss</span> · <span id="arena-year-caption"></span></p>
         </header>
         <div class="arena-tools">
           <div class="orbit-controls"><button type="button" id="arena-engage" aria-pressed="false">Explore in 3D</button> <button id="arena-reset-orbit" type="button">Reset view</button></div>
@@ -261,7 +255,8 @@
             <button type="button" id="arena-later" aria-label="Next hydrological year">›</button>
           </div>
           <div class="arena-modes" role="group" aria-label="Measurement readout">
-            <button type="button" data-mode="volume" aria-pressed="true">Volume (M m³)</button>
+            <button type="button" data-mode="volume" aria-pressed="true">Volume</button>
+            <button type="button" data-mode="stock" aria-pressed="false">Modelled ice stock</button>
             <button type="button" data-mode="specific" aria-pressed="false">Specific Balance (mm w.e.)</button>
           </div>
           <div class="formation-toggle" role="group" aria-label="Cube formation">
@@ -281,10 +276,16 @@
           </div>
         </div>
         <footer class="arena-footer">
-          <p id="arena-unit"></p>
+          <aside id="arena-unit" class="season-legend"></aside>
           <p id="arena-coverage" role="status"></p>
           <p id="arena-render-message" hidden>3D rendering is unavailable. Seasonal and annual values are shown above.</p>
           <p>Signed seasonal change in water equivalent. <span id="arena-definition"></span></p>
+          <details id="arena-exact"><summary>Exact volumes for this year</summary>
+            <div class="table-scroll"><table>
+              <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual net</th><th scope="col">Modelled stock</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </details>
           <details>
             <summary>Historical coverage and source</summary>
             <ul id="arena-histories"></ul>

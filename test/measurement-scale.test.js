@@ -55,9 +55,9 @@ test('both layouts encode the same signed seasonal volume in every glacier-year 
         const fraction = index === season.count ? season.fraction : 1;
         const a = mapCubePose(mountain[slot], season.sign, 1, fraction);
         const b = mapCubePose(tower[slot], season.sign, 1, fraction);
-        assert.equal(a.size, b.size);
-        assert.ok(season.sign * a.y >= a.size / 2 - 1e-12);
-        assert.ok(season.sign * b.y >= b.size / 2 - 1e-12);
+        assert.equal(a.height, b.height);
+        assert.ok(season.sign * a.y >= a.height / 2 - 1e-12);
+        assert.ok(season.sign * b.y >= b.height / 2 - 1e-12);
         rendered += fraction * waterEquivalentCubeUnit;
       }
       assert.ok(Math.abs(season.sign * rendered - season.volume) < 1e-6);

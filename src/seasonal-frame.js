@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { viewRight } from './camera-framing.js';
+import { viewRight, framingEnvelope } from './camera-framing.js';
 
 const elevation = { right: viewRight, up: new Vector3(0, 1, 0) };
 
@@ -17,7 +17,7 @@ export function seasonalExtent(slots, amounts, sign, size, { right, up }) {
     const amount = typeof amounts === 'number' ? Math.min(1, amounts - i) : amounts[i];
     if (amount <= 0) continue;
     const slot = slots[i];
-    const x = slot.x * 1.045 * size, z = slot.z * 1.045 * size;
+    const x = slot.x * size, z = slot.z * size;
     const y = sign * seasonalCubeY(slot, size, sign, amount);
     const depth = sign * (x * up.x + z * up.z);
     width = Math.max(width, Math.abs(x * right.x + z * right.z) + horizontalRadius);
@@ -32,8 +32,9 @@ export function seasonalFrame(slots, counts, signs, size, aspect, view = elevati
   const extents = counts.map((count, group) => seasonalExtent(slots, count, signs[group], size, view));
   const offsets = [0, 0];
   if (counts.every(count => count > 0) && signs[0] === signs[1]) {
-    offsets[0] = -extents[1].width - size / 2;
-    offsets[1] = extents[0].width + size / 2;
+    const radii = counts.map(count => framingEnvelope(slots, Math.ceil(count), size).radius);
+    offsets[0] = -Math.ceil((radii[1] + size) / size) * size;
+    offsets[1] = Math.ceil((radii[0] + size) / size) * size;
   }
   const extent = Math.max(...extents.map(({ width, height }, i) =>
     Math.max((Math.abs(offsets[i]) + width) / aspect, height)));

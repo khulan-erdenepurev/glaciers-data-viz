@@ -21,36 +21,29 @@ npm install
 npm run dev
 ```
 
-Open the address printed by Vite. Scroll through the individual, apartment, Zürich and glacier comparison chapters. Residents and glaciers are selectable. Open `/overview.html` for the historical plots and exact observations table.
+Open the address printed by Vite. Scroll from one resident to Zürich’s annual water use, Swiss public drinking-water production and the five-glacier comparison. Continue into the interactive Glacier Explorer. Open `/overview.html` for the historical plots and exact observations table.
 
 Run `npm test` for checks against the supplied CSVs and `npm run build` to build both pages. See [PLAN.md](PLAN.md) for the original roadmap and `screens/` for the provisional design references.
 
 ### Annual Zürich water use
 
-The household chapters apply the cleaned Zürich 2023 indicator of 262 L per resident per day over 365 days. Zürich’s municipality figure comes directly from the cleaned comparison records. It is a **42,166,614.05 m³ annual estimate**, combining the 2023 water-use rate with the 2025 municipality population. The source data and historical observations for other municipalities remain in `data/`.
+The one-resident chapter applies the cleaned Zürich 2023 indicator of 262 L per resident per day over 365 days. Zürich’s municipality figure comes directly from the cleaned comparison records. It is a **42,166,614.05 m³ annual estimate**, combining the 2023 water-use rate with the 2025 municipality population. The source data and historical observations for other municipalities remain in `data/`.
 
 ### Cube measurement audit
 
-| View | Previous unit | Current unit |
-| --- | ---: | ---: |
-| Individual | 0.262 m³ | 20 m³ |
-| Apartment | 20 m³ | 20 m³ |
-| Zürich | 26,620 m³ at the Zürich total | 500,000 m³ |
-| Zürich vs. glacier and seasonal detail | 500,000 m³ w.e. | 500,000 m³ w.e. |
-| Glacier Map and its Comparison view | 2,000,000 m³ w.e. | 500,000 m³ w.e. |
-| Glacier Arena | 1,000,000 m³ w.e. or 20 mm w.e. | 500,000 m³ w.e. |
+Every full cell represents **500,000 m³ (500 million litres)**. One resident’s annual 95.63 m³ occupies only 0.019126% of one cell. The outlined cube shows its footprint and the exact readout gives the volume. Zürich uses 84 full cubes and a partial cell of 166,614.05 m³. The 2024 Swiss public drinking-water production figure uses 1,832 full cubes for 916 million m³. This national figure covers public-supply production and excludes self-supply. Its coverage differs from the Zürich consumption estimate. [Swiss Federal Statistical Office](https://dam-api.bfs.admin.ch/hub/api/dam/assets/36768514/master#page=2)
 
-The shared unit fits the observed range. Zürich uses 84 whole cubes, with 166,614.05 m³ left over. The smallest nonzero seasonal observation in the main Explorer uses 9 whole cubes plus a partial cube for 433,995 m³ (Findelen winter, end year 2007). The largest uses 594 whole cubes plus a partial cube for 496,237.5 m³ (Aletsch summer, end year 2022). The individual and apartment are clearly labelled as a separate household reference. Their 20 m³ unit gives 4 whole cubes for one person and up to 382 for 80 residents. Comparing these household piles with the glacier piles requires reading the units.
+Zürich’s pile stays in the same scene as Switzerland and then the five glaciers. In the comparison, each glacier’s modelled ice stock sits behind its signed seasonal changes. The annual net is shown on the label and in Measurements alongside exact seasonal and stock volumes.
 
-The introductory scenes show whole cubes and list the remainder under **Data & method**. In the glacier Explorer, Seasonal Detail and Arena, a partial cube has edge length proportional to the cube root of its volume fraction. **Mountain** and **Tower** move the same cubes between positions. Tower fills one layer at a time on a 5 × 5 base, which makes height comparable once that base is full. **Map** and **Comparison** arrange glacier locations independently. The Arena’s specific-balance toggle changes the numeric readings to mm water equivalent while its cubes continue to show total volume.
+A full cube occupies exactly one grid cell. Remainders keep that footprint and fill the outlined cell to the corresponding fraction of its height. Positive and negative cells fill away from the face nearest the zero plane. **Mountain** and **Tower** rearrange the same volume into integer cell positions. Seasonal towers use a 5 × 5 footprint, while stock towers use 35 × 35 to keep the much larger same-unit counts readable. **Map** and **Comparison** arrange glacier locations independently. The Arena’s specific-balance toggle changes the numeric readings to mm water equivalent while its cubes continue to show total volume.
 
 The [GLAMOS fixed-date mass balance, release 2025](https://doi.org/10.18750/massbalance.2025.r2025) supplies the glacier records. Each season uses its recorded sign around the zero-reference plane. Annual net balance is a separate numeric reading.
 
 ### Geographic Glacier Explorer
 
-Open `/#glacier-map` or choose **Glacier Explorer** in the story navigation. The 2024/25 overview places all five glaciers at their inventory locations. Drag to orbit, scroll or pinch to zoom, or Shift-drag to pan. Select **Reset camera** to return to the default. Expand **Measurements & sources** for the exact observations. The earlier glacier arena remains available separately at `/#arena`.
+Open `/#glacier-map` or choose **Glacier Explorer** in the story navigation. The 2024/25 overview starts with all five glaciers in Comparison. Choose **Explore on map** to move the formations to their inventory locations. A fixed uniform magnification gives nearby formations clearance while keeping every geographic position relative to the same outline. Drag to orbit, scroll or pinch to zoom, or Shift-drag to pan. Select **Reset camera** to return to the default. Expand **Measurements & sources** for the exact observations. The earlier glacier arena remains available separately at `/#arena`.
 
-The bundled [map asset](data/processed/swiss-glacier-map.json) contains the Swiss national territory (ICC `CH`) from [© swisstopo, swissBOUNDARIES3D, January 2026](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d-update-20260101) and the five label locations from [GLAMOS Swiss Glacier Inventory 2023, release 2026](https://doi.org/10.18750/inventory.sgi2023.r2026). The boundary is flattened and simplified at 500 m in CH1903+ / LV95 (EPSG:2056). The same local transform is applied to the border and the points. East maps to +X, north maps to −Z, and 10 km equals one scene unit. The transparent surface is the mathematical zero reference. Cube dimensions are exaggerated relative to the map so the signed volumes can be read. Full cube dimensions stay fixed within the map’s coordinate system. Camera framing changes the view as needed.
+The bundled [map asset](data/processed/swiss-glacier-map.json) contains the Swiss national territory (ICC `CH`) from [© swisstopo, swissBOUNDARIES3D, January 2026](https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d-update-20260101) and the five label locations from [GLAMOS Swiss Glacier Inventory 2023, release 2026](https://doi.org/10.18750/inventory.sgi2023.r2026). The boundary is flattened and simplified at 500 m in CH1903+ / LV95 (EPSG:2056). The same local transform is applied to the border and the points. East maps to +X and north maps to −Z. The LV95 transform starts at one scene unit per 10 km before applying the same fixed display magnification to all map geometry and locations. The transparent surface is the mathematical zero reference. Cube dimensions are exaggerated relative to the map so the signed volumes can be read. Full cube dimensions stay fixed within the map’s coordinate system. Camera framing changes the view as needed.
 
 To regenerate the asset, extract the [official January 2026 LV95 GeoPackage](https://data.geo.admin.ch/ch.swisstopo.swissboundaries3d/swissboundaries3d_2026-01/swissboundaries3d_2026-01_2056_5728.gpkg.zip) and run the following with Python and the optional Shapely 2 and PyShp 3 packages. The web app uses the derived file locally and has no Python dependency.
 
@@ -72,3 +65,8 @@ The introductory question, Aletsch relief, storage estimate and household questi
 The presentation mesh uses the largest connected polygon of SGI 2023 glacier B36-26. Surface elevations are interpolated from the six nearest occupied 160 m survey cells using inverse squared distance and the archived radar files’ DEM column. The display exaggerates relief by 1.6×. Rebuild the compact mesh with `node scripts/prepare-aletsch.mjs` using the bundled source files and SQLite CLI. The wireframe interior is illustrative.
 
 The opening estimate uses the published 2016 ice volume of 11.70 km³ and an assumed bulk ice-to-water density ratio of 0.90, yielding approximately 10.5 billion m³ of water equivalent. This historical storage estimate is independent of the later annual balance calculations. [Grab et al., Table 2](https://doi.org/10.1017/jog.2021.55) · [Glaciological glossary, density](https://wgms.ch/downloads/Cogley_etal_2011.pdf)
+
+
+### Modelled stock and observed balance
+
+The stock layer estimates ice volume in km³ from the GLAMOS area in km² using `0.034 × area^1.375`, then converts it to water equivalent assuming 900 kg/m³ bulk ice and 1,000 kg/m³ water. The coefficient is a worldwide mean and the estimate varies with the selected record’s area. Missing area yields no estimate. The opening retains its separate 2016 Aletsch estimate from thickness modelling. Deep blue denotes modelled stock, pale ice denotes winter balance, and cyan denotes summer balance. Map and Comparison show stock and seasonal change side by side on the same 500,000 m³ unit. The compact history plots signed annual net volume for the selected glacier, or sums available glaciers and marks years without observations. [Bahr et al., volume–area scaling review](https://doi.org/10.1002/2014RG000470)

@@ -1,5 +1,6 @@
+import { reliefSections } from './aletsch-wire.js';
 import { Scene, Group, PerspectiveCamera, BufferGeometry, Float32BufferAttribute, ShaderMaterial, DoubleSide,
-  Mesh, BoxGeometry, EdgesGeometry, LineSegments, LineBasicMaterial } from 'three';
+  Mesh, LineSegments, LineBasicMaterial } from 'three';
 import relief from './assets/aletsch-relief.json' with { type: 'json' };
 import { revealBetween as ease } from './narrative-handoff.js';
 
@@ -23,15 +24,14 @@ export function mountPrologue(root, renderer) {
       vec3 c=mix(vec3(.055,.19,.30),vec3(.62,.83,.92),l);
       gl_FragColor=vec4(mix(c,vec3(.83,.96,1.),contour*.56),opacity);}`,
   });
-  group.add(new Mesh(geometry, ice));
-  const box = new BoxGeometry(1,1,1), edges = new EdgesGeometry(box);
-  const wire = new LineBasicMaterial({color:0x65bdf4, transparent:true});
-  const lattice = new Group();
-  for(const [x,y,z,s] of [[-5,2,-6,3.4],[4,-1,-3,2.7],[-2,-2,1,1.6],[6,3,3,2.5],[-6,0,5,2],[0,0,-9,2.1]]) {
-    const cell = new LineSegments(edges,wire);
-    cell.position.set(x,y,z); cell.scale.setScalar(s); lattice.add(cell);
-  }
-  scene.add(lattice);
+  const surface = new Mesh(geometry, ice);
+  group.add(surface);
+  const sectionGeometry = new BufferGeometry();
+  const vertices = relief.vertices.map(vertex => vertex.map(metres => metres / 1000));
+  sectionGeometry.setAttribute('position', new Float32BufferAttribute(reliefSections(vertices, relief.faces), 3));
+  const wire = new LineBasicMaterial({ color: 0x79b2d6, transparent: true, depthWrite: false });
+  const sections = new LineSegments(sectionGeometry, wire);
+  group.add(sections);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   return function render(progress) {
     root.hidden = progress === null;
@@ -52,16 +52,15 @@ export function mountPrologue(root, renderer) {
     if(renderer.domElement.style.width !== width+'px' || renderer.domElement.style.height !== height+'px') renderer.setSize(width,height);
     camera.aspect=width/height;
     const enter=ease(t,1.1,2.15), depart=ease(t,2.15,3.8);
-    const distance=(width<650?47:32)*(1-enter)+4.7*enter-depart*2;
-    camera.position.set(distance*.22,distance*.76-4.6*enter,distance);
-    camera.lookAt(0,-enter,-1.2*enter); camera.updateProjectionMatrix();
+    const distance = (width < 650 ? 47 : 32) * (1 - enter) + 12 * enter - depart * 7;
+    camera.position.set(distance * .22 + 2.2 * enter, distance * .76 - 5.8 * enter, distance);
+    camera.lookAt(-2.4 * enter, -.6 * enter, -1.2 * enter); camera.updateProjectionMatrix();
     group.rotation.y=-.48+.55*ease(t,.15,1.85);
     group.scale.y=1.6;
     ice.uniforms.opacity.value=ease(t,.12,.9)*(1-ease(t,1.38,1.96));
-    group.visible=ice.uniforms.opacity.value>.001;
-    wire.opacity=.69*ease(t,1.35,1.99)*(1-ease(t,3.04,3.55));
-    lattice.rotation.set(.07+.12*enter,.24+.17*depart,-.09);
-    lattice.visible=wire.opacity>.001;
+    surface.visible = ice.uniforms.opacity.value > .001;
+    wire.opacity = .43 * ease(t, 1.27, 1.98) * (1 - ease(t, 2.82, 3.57));
+    sections.visible = wire.opacity > .001;
     renderer.render(scene,camera);
   };
 }

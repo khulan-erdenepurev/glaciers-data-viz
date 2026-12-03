@@ -1,11 +1,17 @@
 import { mountPrologue, openingStops } from './glacier-prologue.js';
-import { handoffProgress } from './narrative-handoff.js';
+
+const clamp = value => Math.min(1, Math.max(0, value));
 
 export function chapterProgress(tops, height) {
-  const index = Math.max(0, tops.findLastIndex(top => top <= height * 0.4));
-  const fraction = Math.max(0, Math.min(1, (height - (tops[index + 1] ?? Infinity)) / (height * 0.6)));
-  const mapProgress = Math.max(0, Math.min(1, (height - tops[4]) / (height * 0.6)));
-  return { index, fraction, map: mapProgress ** 2 * (3 - 2 * mapProgress), handoff: mapProgress };
+  const index = Math.max(0, tops.findLastIndex(top => top <= 0.5));
+  const untilNext = tops[index + 1] ?? Infinity;
+  // Individual: 0.65 viewport of accumulation, 0.85 of reading, then transition.
+  const accumulation = index === 0 ? clamp(-tops[0] / (height * .65)) : 1;
+  const transitionDistance = height * (index === 0 ? .7 : .6);
+  const fraction = index < 3 ? clamp(1 - untilNext / transitionDistance) : 0;
+  // The comparison rests before the final viewport-length passage into the map.
+  const handoff = clamp(1 - tops[4] / (height * .85));
+  return { index, fraction, accumulation, map: handoff ** 2 * (3 - 2 * handoff), handoff };
 }
 
 export function mountAtlasNavigation(story, updateMap) {
@@ -19,7 +25,7 @@ export function mountAtlasNavigation(story, updateMap) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  let destination, frame, active, workspace, source;
+  let destination, frame, active, workspace;
   const opening = openingStops.map(id => document.getElementById(id));
   const prologue = mountPrologue(document.querySelector('#prologue'), story.renderer);
   const continuation = document.querySelector('.continue-story');
@@ -38,17 +44,10 @@ export function mountAtlasNavigation(story, updateMap) {
   function update() {
     frame = 0;
     const tops = stops.map(stop => stop.getBoundingClientRect().top);
-    const { index, fraction, handoff } = chapterProgress(tops, innerHeight);
+    const { index, fraction, handoff, accumulation } = chapterProgress(tops, innerHeight);
     const openingProgress = Math.max(0, 4 * (-opening[0].getBoundingClientRect().top) / (tops[0] - opening[0].getBoundingClientRect().top));
-    const intro = !workspace && openingProgress < 3.999;
-    const blending = intro && openingProgress >= 3.55;
+    const intro = !workspace && tops[0] > 0.5;
     const entering = !workspace && index === 4 && (!destination || destination === 'glacier-map');
-    const preview = !workspace && handoff > 0 && !reduced.matches;
-    if (!workspace && !source && (handoff > 0 || entering)) {
-      story.setVisible(true);
-      story.syncScroll(3, 0);
-      source = story.captureComparison();
-    }
     if (entering) {
       setWorkspace('glacier-map');
       window.scrollTo({ top: scrollY + tops[4], behavior: 'instant' });
@@ -57,39 +56,32 @@ export function mountAtlasNavigation(story, updateMap) {
     const chapter = workspace ?? (intro ? openingStops[Math.min(3,Math.floor(openingProgress+.24))] : ids[Math.min(3, index)]);
     const map = chapter === 'glacier-map';
     const arena = chapter === 'arena';
-    const storyOwnsScene = !preview && !map && !arena && (!intro || blending);
-    const transition = handoffProgress(preview ? handoff : Number(map));
-    layers[0].style.visibility = (storyOwnsScene || preview) ? 'visible' : 'hidden';
-    layers[0].style.setProperty('--handoff-story', transition.story);
-    layers[0].inert = !storyOwnsScene || intro;
-    layers[0].style.opacity = blending ? (openingProgress-3.55)/.45 : 1;
+    const sharedStage = map || ['city', 'switzerland', 'comparison'].includes(chapter);
+    const storyOwnsScene = !sharedStage && !arena && !intro;
+    layers[0].style.visibility = storyOwnsScene ? 'visible' : 'hidden';
+    layers[0].inert = !storyOwnsScene;
     document.body.dataset.view = chapter;
     const sequence = [...openingStops,...ids];
     continuation.href = '#' + (sequence[sequence.indexOf(chapter)+1] || 'glacier-map');
-    layers[1].style.visibility = preview || map ? 'visible' : 'hidden';
-    layers[1].classList.toggle('map-arriving', preview && !map);
-    layers[1].style.setProperty('--handoff-workspace', transition.workspace);
-    layers[1].inert = !map;
+    layers[1].style.visibility = sharedStage ? 'visible' : 'hidden';
+    layers[1].inert = !sharedStage;
     layers[2].style.visibility = arena ? 'visible' : 'hidden';
     layers[2].inert = !arena;
 
-    if (intro && !blending) {
+    if (intro) {
       story.setVisible(false);
-      updateMap(0,false);
+      updateMap(null);
       prologue(openingProgress);
     } else if (storyOwnsScene) {
-      prologue(blending ? openingProgress : null);
-      updateMap(0, false);
-      source = undefined;
+      prologue(null);
+      updateMap(null);
       story.setVisible(true);
-      story.syncScroll(chapter === 'explorer' ? 4 : Math.min(3, index), index < 3 && chapter !== 'explorer' ? fraction : 0);
-      if(blending) story.revealIndividual((openingProgress-3.55)/.45);
-      else if(active === 'human-scale' && chapter === 'individual') story.revealIndividual(1);
+      story.syncScroll(chapter === 'explorer' ? 4 : 0,
+        reduced.matches || chapter === 'explorer' ? 0 : fraction, reduced.matches ? 1 : accumulation);
     } else {
       prologue(null);
       story.setVisible(false);
-      updateMap(map ? 1 : preview ? handoff : 0, map, source);
-      if (map || arena) source = undefined;
+      updateMap(sharedStage ? chapter : null, reduced.matches ? 0 : chapter === 'comparison' ? handoff : fraction);
     }
 
     if (chapter !== active) {
@@ -122,9 +114,9 @@ export function mountAtlasNavigation(story, updateMap) {
       return;
     }
     const index = ids.indexOf(id);
+    if (id === 'apartment') { go('city', smooth); return; }
     if (index < 0 && id !== 'arena' && id !== 'explorer') return;
     const departing = Boolean(workspace);
-    if (departing) source = undefined;
     destination = id;
     if (index < 0 || (id === 'glacier-map' && (departing || !smooth || reduced.matches))) {
       setWorkspace(id);
@@ -146,7 +138,7 @@ export function mountAtlasNavigation(story, updateMap) {
     go(link.hash.slice(1), !link.matches('.skip-story'));
     if (link.matches('[data-atlas-link]')) {
       requestAnimationFrame(() => {
-        const heading = document.querySelector(link.hash === '#glacier-map' ? '#geographic-title' : '#chapter-title');
+        const heading = document.querySelector(link.hash === '#glacier-map' ? '#geographic-title' : ['#city','#switzerland','#comparison'].includes(link.hash) ? '.narrative-water-header h2' : '#chapter-title');
         if (heading && !heading.closest('[inert]')) heading.focus({ preventScroll: true });
       });
     }

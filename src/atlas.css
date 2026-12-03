@@ -21,10 +21,9 @@ main {padding:0;margin:0;max-width:none}
 .chapter-header {position:static;background:transparent}
 .chapter-header h2,.geographic-header h2,.arena-header h2 {font:normal clamp(32px,4.4vw,76px)/1.06 var(--display);letter-spacing:-.055em;margin:.1em 0 .22em}
 .story-composition,.geographic-stage,.arena-plot {background-color:transparent;background-image:radial-gradient(#64847744 .65px,transparent .8px);background-size:15px 15px;border:0;border-block:1px solid var(--rule)}
-#cube-stage,#chapter-context,.geographic-stage,.arena-plot {background-color:transparent}
+#cube-stage,.geographic-stage,.arena-plot {background-color:transparent}
 .story #cube-stage,.story[data-chapter="comparison"] #cube-stage {height:clamp(210px,49svh,660px)}
 .story[data-chapter="explorer"] #cube-stage {height:clamp(175px,32svh,430px)}
-#chapter-context {font-family:var(--mono);font-size:.75rem;color:var(--muted)}
 button, select {font:inherit;color:var(--ink)}
 button:not([hidden]), select {border:1px solid var(--rule);background:var(--paper);border-radius:var(--pill);padding:.35rem .72rem;cursor:pointer}
 button:hover,select:hover {border-color:var(--accent)}

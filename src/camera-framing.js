@@ -10,7 +10,7 @@ export function pileFrame(slots, count, size, aspect, { right: horizontal = view
   const radiusY = size / 2 * (Math.abs(vertical.x) + Math.abs(vertical.y) + Math.abs(vertical.z));
   let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
   for (const slot of slots.slice(0, count)) {
-    const center = new Vector3(slot.x * size * 1.045, slot.y * size * 1.045 + size / 2, slot.z * size * 1.045);
+    const center = new Vector3(slot.x * size, slot.y * size + size / 2, slot.z * size);
     const x = center.dot(horizontal), y = center.dot(vertical);
     left = Math.min(left, x - radiusX); right = Math.max(right, x + radiusX);
     bottom = Math.min(bottom, y - radiusY); top = Math.max(top, y + radiusY);
@@ -47,9 +47,9 @@ export function cityFrame(slots, count, annualCount, size, aspect, basis) {
 export function comparisonFrame(slots, counts, size, aspect, separation, basis) {
   const right = basis?.right ?? viewRight;
   const combined = counts.flatMap((count, group) => slots.slice(0, count).map(slot => ({
-    x: slot.x + right.x * (group ? separation : -separation) / (size * 1.045),
+    x: slot.x + right.x * (group ? separation : -separation) / (size),
     y: slot.y,
-    z: slot.z + right.z * (group ? separation : -separation) / (size * 1.045),
+    z: slot.z + right.z * (group ? separation : -separation) / (size),
   })));
   const result = pileFrame(combined, combined.length, size, aspect, basis);
   result.halfHeight = result.halfHeight * 1.12 + size;
@@ -62,8 +62,8 @@ export function framingEnvelope(slots, count, size) {
   let radius = 0, top = 0;
   for (let i = 0; i < count; i++) {
     const { x, y, z } = slots[i];
-    radius = Math.max(radius, Math.hypot(Math.abs(x * 1.045) + 0.5, Math.abs(z * 1.045) + 0.5) * size);
-    top = Math.max(top, (y * 1.045 + 1) * size);
+    radius = Math.max(radius, Math.hypot(Math.abs(x) + 0.5, Math.abs(z) + 0.5) * size);
+    top = Math.max(top, (y + 1) * size);
   }
   return { radius, top };
 }

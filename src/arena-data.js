@@ -43,7 +43,8 @@ export function arenaCubeCapacity(records) {
   let capacity = 1;
   for (const row of records) {
     const { winter, summer } = encodeGlacier(row, 'volume');
-    capacity = Math.max(capacity, winter.slots, summer.slots);
+    capacity = Math.max(capacity, winter.sign && winter.sign === summer.sign
+      ? winter.slots + summer.slots : Math.max(winter.slots, summer.slots));
   }
   return capacity;
 }

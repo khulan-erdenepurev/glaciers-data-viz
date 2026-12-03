@@ -1,5 +1,8 @@
+import { connectInspection } from './inspection-leader.js';
+import { encodeIceStock } from './ice-stock.js';
+import { dualVolume, renderVolume } from './volume-format.js';
 import { scaleLinear, select, pointer } from 'd3';
-import { mountSeasonLegend } from './season-legend.js';
+import { bindComponentLegend, mountSeasonLegend } from './season-legend.js';
 import { bindFormationToggle } from './formation-mode.js';
 import { glaciers } from './data.js';
 import { municipalContext, nearestObservation, seasonalBalance, seasonalScale } from './seasonal-balance.js';
@@ -21,6 +24,33 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
   let records;
   let record;
   let selectedYear = 2025;
+  let component, hover, stockView = false;
+  const stockCapacity = Math.max(1, ...observations.map(row => encodeIceStock(row).slots));
+  const legend = get('seasonal-legend');
+  const stage = get('cube-stage');
+  // Place the leader over the workspace, including the separate legend column.
+  const leader = connectInspection(stage, legend, stage.closest('.story-stage'));
+  mountSeasonLegend(legend);
+  const renderInspection = bindComponentLegend(legend, choice => {
+    const next = choice === component ? null : choice;
+    stockView = next === 'stock';
+    component = next;
+    hover = null;
+    showYear(record);
+  }, signal);
+
+  function inspect() {
+    const selected = hover || component;
+    const name = glaciers.find(item => item.id === glacier.value)?.name;
+    let reading;
+    if (selected === 'stock') reading = encodeIceStock(record);
+    else if (selected && record) {
+      const { volume, cubes } = seasonalBalance(record)[selected];
+      reading = { volume, ...cubes };
+    }
+    const button = renderInspection(selected, name, reading);
+    scene?.setInspection(selected, anchor => leader(anchor, button));
+  }
   glacier.replaceChildren(...glaciers.map(g => new Option(g.name, g.id)));
 
   function drawHistory() {
@@ -56,7 +86,7 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
   function updateContext() {
     const { water, ratio } = municipalContext(zurich, seasonalBalance(record).annual);
     const amount = water.volumeM3 === null ? 'Zürich municipality volume unavailable'
-      : `Zürich · ${number.format(water.volumeM3)} m³ estimated annual water use`;
+      : `Zürich · ${dualVolume(water.volumeM3)} estimated annual water use`;
     const comparison = ratio === null ? (record.annual >= 0 && record.annual !== null
       ? 'No annual glacier net loss in this year.' : 'Loss ratio unavailable.')
       : `Annual glacier loss equals ${number.format(ratio)}× this consumption.`;
@@ -72,17 +102,22 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
     get('year-forward').disabled = next === records.at(-1);
     const { winter, summer, annual } = seasonalBalance(next);
     for (const [name, season] of Object.entries({ winter, summer })) {
-      get(name + '-value').textContent = value(season.volume, 'm³');
+      renderVolume(get(name + '-value'), season.volume, { signed: true });
       get(name + '-specific').textContent = value(season.balance, 'mm w.e.');
     }
-    get('explorer-net').textContent = value(annual, 'm³');
+    renderVolume(get('explorer-net'), annual, { signed: true });
     get('explorer-scale').textContent = `Glacier area ${next.area === null ? 'unavailable' : areaFormat.format(next.area) + ' km²'}`;
-    get('explorer-measurement').textContent = `${hydroYear(next.year)} · Area ${next.area ?? 'unavailable'} km² · Annual net (winter + summer) ${value(next.annual, 'mm w.e.')}, or ${value(annual, 'm³')}.`;
+    get('explorer-measurement').textContent = `${hydroYear(next.year)} · Area ${next.area ?? 'unavailable'} km² · Annual net (winter + summer) ${value(next.annual, 'mm w.e.')}, or ${dualVolume(annual, { exact: true, signed: true })}. Winter ${dualVolume(winter.volume, {exact: true, signed: true})}. Summer ${dualVolume(summer.volume, {exact: true, signed: true})}.`;
     get('explorer-remainders').textContent = [['Winter', winter], ['Summer', summer]].map(([name, { cubes }]) =>
-      name + (cubes ? `: ${cubes.count} whole cubes, ${number.format(cubes.remainder)} m³ shown as a partial cube.` : ': volume unavailable.')).join(' ');
+      name + (cubes ? `: ${cubes.count} whole cubes, ${dualVolume(cubes.remainder, { exact: true })} shown as a partial cube.` : ': volume unavailable.')).join(' ');
     timeline.selectAll('rect').classed('is-selected', r => r.year === selectedYear);
     timeline.select('.selected-year').attr('x1', x(selectedYear)).attr('x2', x(selectedYear));
     scene?.show([winter.volume, summer.volume], seasonalScale);
+    if (stockView) scene?.showStock(encodeIceStock(next), stockCapacity);
+    const zero = get('season-axis');
+    zero.hidden = stockView;
+    legend.closest(".story-stage").toggleAttribute("data-stock-detail", stockView);
+    inspect();
     updateContext();
   }
 
@@ -93,7 +128,20 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
     showYear(nearestObservation(records, selectedYear));
   }
 
-  mountSeasonLegend(get('seasonal-legend'));
+  let lastProbe = -Infinity;
+  stage.addEventListener('pointermove', event => {
+    if (event.buttons || event.pointerType !== 'mouse' || event.timeStamp - lastProbe < 90) return;
+    lastProbe = event.timeStamp;
+    const result = scene?.pickSeason(event);
+    if (result === hover) return;
+    hover = result;
+    inspect();
+  }, { signal });
+  stage.addEventListener('pointerleave', () => { hover = null; if (record) inspect(); }, { signal });
+  stage.addEventListener('click', event => {
+    const result = scene?.pickSeason(event);
+    if (result) { component = result; inspect(); }
+  }, { signal });
   bindFormationToggle(get('seasonal-formations'), formationMode, mode => scene?.setFormation(mode), signal);
   glacier.addEventListener('change', () => { loadHistory(); onSelection(glacier.value); }, { signal });
   year.addEventListener('change', () => showYear(records[year.selectedIndex]), { signal });
@@ -142,6 +190,8 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
       return [winter.volume, summer.volume];
     },
     enter(glacierId, year) {
+      component = hover = null;
+      stockView = false;
       if (year !== undefined) selectedYear = year;
       glacier.value = glacierId;
       loadHistory();

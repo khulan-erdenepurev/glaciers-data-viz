@@ -1,12 +1,13 @@
+import { encodeIceStock } from './ice-stock.js';
+import { dualVolume, renderVolume } from './volume-format.js';
+import { mountSeasonLegend } from './season-legend.js';
 import { bindFormationToggle } from './formation-mode.js';
-import { towerSide, waterEquivalentCubeUnit } from './measurement-scale.js';
 import { arenaGlaciers, arenaModes, arenaCubeCapacity, arenaHistory, encodeGlacier, hydrologicalYear } from './arena-data.js';
 import { createArenaScene } from './arena-scene.js';
 import './arena.css';
 
 const number = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6 });
 const signed = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6, signDisplay: 'exceptZero' });
-const millions = new Intl.NumberFormat('en-CH', { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 
 function wheelStep(control, step, signal) {
   let last = -Infinity;
@@ -35,6 +36,7 @@ export function mountGlacierArena(root, records, formationMode) {
   const modes = [...root.querySelectorAll('[data-mode]')];
   let year = years.includes(2025) ? 2025 : years.at(-1);
   let mode = 'volume';
+  const stockCapacity = Math.max(1, ...records.map(row => encodeIceStock(row).slots));
   let duel = null;
   let scene;
   let inspected;
@@ -55,11 +57,14 @@ export function mountGlacierArena(root, records, formationMode) {
     return li;
   }));
 
-  function formatValue(value) {
-    if (value === null) return 'Unavailable';
-    if (mode === 'specific') return `${signed.format(value)} mm`;
-    return formationMode.current === 'tower' ? `${signed.format(value)} m³` : `${millions.format(value / 1e6)}M m³`;
-  }
+  mountSeasonLegend(get('#arena-unit'));
+  let selectedFromMap;
+  document.addEventListener('atlasarenaselection', ({ detail }) => {
+    year = years.reduce((nearest, observed) => Math.abs(observed - detail.year) < Math.abs(nearest - detail.year) ? observed : nearest);
+    selectedFromMap = detail.id;
+    duel = null;
+    render();
+  }, { signal });
 
   function inspect(glacier) {
     scrollBeforeDuel = scroller.scrollLeft;
@@ -95,6 +100,7 @@ export function mountGlacierArena(root, records, formationMode) {
         <div class="arena-card-name"><h3></h3><select></select><p class="arena-area"></p></div>
         <div class="arena-winter"><span class="arena-reading-label">Winter balance</span><strong></strong></div>
         <div class="arena-summer"><span class="arena-reading-label">Summer balance</span><strong></strong></div>
+        <div class="arena-stock" hidden><span class="arena-reading-label">Estimated ice stock</span><strong></strong></div>
         <div class="arena-net"><span class="arena-reading-label">Annual net</span> <strong></strong><p></p></div>
         <button type="button" class="arena-inspect"></button>`;
       const select = card.querySelector('select');
@@ -129,6 +135,7 @@ export function mountGlacierArena(root, records, formationMode) {
     get('#arena-kicker').textContent = duel ? '07 / Paired observations' : '07 / Comparative observations';
     get('#arena-scroll-note').textContent = duel ? 'Scroll sideways to view both glaciers ↔' : 'Scroll sideways to view all glaciers ↔';
     get('#arena-year-caption').textContent = hydrologicalYear(year);
+    get('#arena-quantity-caption').textContent = mode === 'stock' ? 'Modelled ice stock' : 'Winter accumulation and summer mass loss';
     yearControl.value = year;
     const index = years.indexOf(year);
     earlier.disabled = index <= 0;
@@ -138,34 +145,52 @@ export function mountGlacierArena(root, records, formationMode) {
     if (cards.length !== items.length) mountCards(items);
 
     const observations = history.get(year);
+    const exactRows = [];
     const data = items.map((glacier, i) => {
       const record = observations.get(glacier.id);
-      const encoded = encodeGlacier(record, mode);
+      const encoded = encodeGlacier(record, mode === 'stock' ? 'volume' : mode);
+      const stock = encodeIceStock(record);
+      const volumes = mode === 'specific' ? encodeGlacier(record, 'volume') : encoded;
+      const exactRow = document.createElement('tr');
+      for (const reading of [glacier.name, ...[volumes.winter.value, volumes.summer.value, volumes.annual, stock.volume]
+        .map(value => dualVolume(value, { exact: true, signed: true }))]) {
+        exactRow.insertCell().textContent = reading;
+      }
+      exactRows.push(exactRow);
       const card = cards[i];
       configureCard(card, glacier, i);
+      card.card.toggleAttribute('data-map-selected', glacier.id === selectedFromMap);
       card.card.querySelector('.arena-area').textContent = record?.area != null
         ? `${number.format(record.area)} km²` : 'Area unavailable';
       for (const [className, value] of [['winter', encoded.winter.value], ['summer', encoded.summer.value], ['net', encoded.annual]]) {
         const label = card.card.querySelector(`.arena-${className} strong`);
-        label.textContent = formatValue(value);
-        label.title = value === null ? 'No measurement available' : `${signed.format(value)} ${arenaModes[mode].label}`;
+        if (mode !== 'specific') {
+          renderVolume(label, value, { signed: true });
+          label.title = dualVolume(value, { signed: true, exact: true });
+        } else {
+          label.textContent = value === null ? 'Unavailable' : `${signed.format(value)} ${arenaModes.specific.label}`;
+          label.removeAttribute('title');
+        }
       }
+      const reading = card.card.querySelector('.arena-stock');
+      reading.hidden = mode !== 'stock';
+      renderVolume(reading.querySelector('strong'), stock.volume);
+      for (const key of ['winter','summer','net']) card.card.querySelector('.arena-' + key).hidden = mode === 'stock';
       const note = card.card.querySelector('.arena-net p');
       const { winter, summer } = encoded;
       note.textContent = record ? `${winter.count} ice / ${summer.count} water` : 'No observation for this year';
-      note.title = record ? `Below one cube · ice ${number.format(winter.remainder)} / water ${number.format(summer.remainder)} m³ w.e.` : '';
-      return { id: glacier.id, name: glacier.name, winter, summer };
+      note.title = record ? `Below one cube · ice ${dualVolume(winter.remainder, {exact: true})} / water ${dualVolume(summer.remainder, {exact: true})}` : '';
+      return { id: glacier.id, name: glacier.name, winter, summer, stock };
     });
+    get('#arena-exact tbody').replaceChildren(...exactRows);
     get('#arena-zero-label').textContent = duel ? '0 / equilibrium' : '0';
-    get('#arena-unit').textContent = `${duel ? 'Locked orthographic scale' : 'Shared scale'} / 1 cube = ${number.format(waterEquivalentCubeUnit)} m³ w.e. · Mountain and Tower`;
     const available = items.filter(glacier => observations.has(glacier.id)).length;
     get('#arena-coverage').textContent = `${hydrologicalYear(year)} · Observations for ${available} of ${items.length} glaciers. Remainders appear as partial cubes.`;
-    get('#arena-definition').textContent = mode === 'volume'
+    root.dataset.quantity = mode;
+    get('#arena-definition').textContent = mode === 'stock' ? 'Deep blue shows estimated ice stock from GLAMOS area. The estimated stock is a separate quantity from seasonal change.' : mode === 'volume'
       ? 'Total volume in m³ = specific balance in mm × area in km² × 1,000.'
       : 'Readings use specific balance per unit area. Cubes still show total volume.';
-    if (formationMode.current === 'tower') get('#arena-definition').append(
-      ` Tower layers contain up to ${towerSide * towerSide} cubes on a ${towerSide} × ${towerSide} base.`);
-    scene?.show(data);
+    scene?.show(data, mode === 'stock');
   }
 
   function stepYear(step) {
@@ -202,7 +227,7 @@ export function mountGlacierArena(root, records, formationMode) {
     if (!entry.isIntersecting) return;
     observer.disconnect();
     try {
-      scene = createArenaScene(get('.arena-cubes'), arenaCubeCapacity(records), arenaGlaciers.length);
+      scene = createArenaScene(get('.arena-cubes'), arenaCubeCapacity(records), arenaGlaciers.length, stockCapacity);
       scene.setFormation(formationMode.current, true);
       const plot = get('.arena-plot');
       const engage = get('#arena-engage');

@@ -63,9 +63,9 @@ test('signed formations and fractional bases grow from world zero in either dire
   assert.deepEqual([base.x, base.y, base.z], [0, 0, 0]);
   for (const sign of [1, -1]) {
     for (const fraction of [1, 0.43, 0.02]) {
-      const { y, size } = mapCubePose(base, sign, 1, fraction);
+      const { y, height: size } = mapCubePose(base, sign, 1, fraction);
       assert.equal(sign * y - size / 2, 0);
-      assert.ok(Math.abs((size / mapCubeSize) ** 3 - fraction) < 1e-10);
+      assert.ok(Math.abs((size / mapCubeSize) - fraction) < 1e-10);
       for (const progress of [0.1, 0.5, 0.99]) {
         const moving = mapCubePose(base, sign, progress, fraction);
         assert.ok(sign * moving.y - size / 2 < 0 && sign * moving.y + size / 2 > 0);
@@ -77,7 +77,7 @@ test('signed formations and fractional bases grow from world zero in either dire
       for (let i = 0; i < formation.slots; i++) {
         const slot = slots[mapSlotIndex(formation, i)];
         const pose = mapCubePose(slot, formation.sign, 1, i === formation.count ? formation.fraction : 1);
-        assert.ok(formation.sign * pose.y - pose.size / 2 >= -1e-12);
+        assert.ok(formation.sign * pose.y - pose.height / 2 >= -1e-12);
       }
     }
   }

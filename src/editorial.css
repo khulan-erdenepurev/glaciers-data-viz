@@ -52,8 +52,6 @@ a, .workspace-back { color: var(--accent); }
   gap: .8rem;
 }
 .story:not([data-chapter="explorer"]) #cube-stage { height: 100%; }
-.story:not([data-chapter="explorer"]) #chapter-context { z-index: 1; }
-.has-3d-context #chapter-context > div { opacity: var(--context-caption, 1); }
 .story:not([data-chapter="explorer"]) #view-controls {
   position: absolute;
   right: calc(var(--gutter) + 12px);
@@ -281,7 +279,6 @@ details[open] > :not(summary) { animation: details-reveal var(--motion) ease-out
   .story-stage, #glacier-map { padding-top: 12px; }
   .chapter-header h2, #incoming-title { max-width: 20ch; }
   .story:not([data-chapter="explorer"]) .story-composition { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
-  .story-stage #chapter-context { font-size: .59rem; }
   .story:not([data-chapter="explorer"]) #view-controls { right: calc(var(--gutter) + 4px); gap: .25rem; }
   #view-controls span { display: none; }
   .story-reading .story-control { flex-wrap: wrap; justify-content: center; max-width: 100%; }
@@ -323,7 +320,6 @@ details[open] > :not(summary) { animation: details-reveal var(--motion) ease-out
 .story:not([data-chapter="comparison"], [data-chapter="city"]) .water-preview { width: calc(63% - 9px); }
 
 @media (max-width: 760px) {
-  .story:not([data-chapter="explorer"]) .story-composition { --city-stage-share: 0.5555555556; }
   .story[data-chapter="comparison"] .reading-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .story[data-chapter="comparison"] .story-control { display: grid; align-items: start; padding: 0; margin-top: 5px; gap: 3px; }
   .story[data-chapter="comparison"] .story-control select { width: 100%; }
