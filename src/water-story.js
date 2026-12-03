@@ -5,8 +5,7 @@ import { revealBetween } from './narrative-handoff.js';
 import { mountNarrativeCamera } from './narrative-camera.js';
 import { mountGlacierExplorer } from './glacier-explorer.js';
 import { annualResidentWater, annualZurichWater, zurichResidentIndicator } from './annual-water.js';
-import { individualScale } from './scale-transition.js';
-import { quantifyVolume } from './cube-layout.js';
+import { waterEquivalentCubeUnit } from './measurement-scale.js';
 import { createCubeScene } from './cube-scene.js';
 import { glaciers, waterEquivalentVolume } from './data.js';
 import { swissDrinkingWater, waterStoryPose } from './atlas-story-data.js';
@@ -37,7 +36,6 @@ export function mountWaterStory(zurich, observations, formationMode) {
   const zurichWater = annualZurichWater(zurich);
   const residentIndicator = zurichResidentIndicator(zurich);
   const volume = annualResidentWater(zurich, 1);
-  const scale = { ...individualScale, individual: true, volume, ...quantifyVolume(volume, individualScale.volumePerCube) };
   const comparisonRecords = observations.filter(row => row.year === 2025);
   const comparisonNet = comparisonRecords.reduce((sum, row) =>
     sum + (waterEquivalentVolume(row.annual, row.area) ?? 0), 0);
@@ -57,10 +55,10 @@ export function mountWaterStory(zurich, observations, formationMode) {
   const explorer = mountGlacierExplorer({ get, observations, zurich, scene, signal, formationMode,
     onSelection(glacierId) { glacier = glaciers.find(item => item.id === glacierId); },
   });
-  bindFormationToggle(get('story-formation'), formationMode, mode => scene?.setFormation(mode), signal);
+  bindFormationToggle(get('story-formation'), formationMode, () => {}, signal);
 
-  get('cube-unit').innerHTML = cubeLegend(scale.volumePerCube, 'Shared volume scale');
-  const cellShare = (100 * volume / scale.volumePerCube).toFixed(6);
+  get('cube-unit').innerHTML = cubeLegend(waterEquivalentCubeUnit, 'Shared volume scale');
+  const cellShare = (100 * volume / waterEquivalentCubeUnit).toFixed(6);
   const sourceNotes = {
     individual: [`A year for one Zürich resident is ${dualVolume(volume, { exact: true })}. The entire volume occupies one outlined cell.`,
       `Estimate: ${residentIndicator?.litresPerResidentDay} litres per day × 365 days.`, residentIndicator?.source.url],
@@ -87,6 +85,7 @@ export function mountWaterStory(zurich, observations, formationMode) {
       get('chapter-lead').textContent = introduction;
       for (const id of ['explorer-heading','explorer-readings','season-axis']) get(id).hidden = !detail;
       get('story-controls').hidden = detail;
+      story.querySelector('.story-stock-toggle').hidden = next !== 'comparison';
       if (detail) {
         story.style.setProperty('--outgoing', 1);
         explorer.enter(seasonalSelection?.id || glacier.id, seasonalSelection?.year);
@@ -111,14 +110,13 @@ export function mountWaterStory(zurich, observations, formationMode) {
       renderVolume(figure, amount, { signed: next === 'comparison' });
       figure.dataset.volume = amount;
     }
-    if (next === 'individual') scene?.scrubIndividual(amount, scale);
     const stockReading = get('story-stock-reading');
     stockReading.hidden = next !== 'comparison';
     if (!stockReading.hidden) {
       const reading = `Modelled ice stock · ${dualVolume(comparisonStock * pose.stock)}`;
       if (stockReading.textContent !== reading) stockReading.textContent = reading;
     }
-    story.style.setProperty('--outgoing', 1 - revealBetween(next === 'comparison' ? progress.handoff : progress.fraction, .28, 1));
+    story.style.setProperty('--outgoing', 1 - revealBetween(next === 'comparison' ? progress.handoff : progress.fraction, .55, 1));
     return pose;
   }
 

@@ -1,3 +1,4 @@
+import { createFormationMode } from '../src/formation-mode.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OrthographicCamera, Vector3 } from 'three';
@@ -46,8 +47,8 @@ test('stock is estimated from observed area and remains separate from seasonal a
   }
 });
 
-test('comparison opens first and annotation anchors follow the camera or leave the frame', () => {
-  assert.equal(defaultExplorerArrangement, 'comparison');
+test('map opens first and annotation anchors follow the camera or leave the frame', () => {
+  assert.equal(defaultExplorerArrangement, 'map');
   const camera = new OrthographicCamera(-2, 2, 2, -2, .1, 100);
   camera.position.set(0,0,10);
   camera.lookAt(0,0,0);
@@ -62,4 +63,18 @@ test('comparison opens first and annotation anchors follow the camera or leave t
   camera.updateMatrixWorld();
   assert.ok(Math.abs(projectAnchor(cell, camera, 800, 400).x - 400) < 1e-8);
   assert.equal(projectAnchor(new Vector3(1, 3, 0), camera, 800, 400), null);
+});
+
+test('stock visibility defaults on and does not change the formation mode', () => {
+  const settings = createFormationMode();
+  const visibility = [];
+  const formations = [];
+  settings.subscribeIceStock(value => visibility.push(value));
+  settings.subscribe(value => formations.push(value));
+  settings.set('tower');
+  settings.setIceStock(false);
+  settings.setIceStock(true);
+  assert.deepEqual(visibility, [true, false, true]);
+  assert.deepEqual(formations, ['mountain', 'tower']);
+  assert.equal(settings.current, 'tower');
 });

@@ -83,11 +83,12 @@
               <div><h3><i class="ice-sample"></i>Winter balance</h3><strong id="winter-value"></strong><small id="winter-specific"></small></div>
               <div><h3><i class="water-sample"></i>Summer balance</h3><strong id="summer-value"></strong><small id="summer-specific"></small></div>
             </div>
-            <div id="seasonal-formations">
+            <div id="seasonal-formations" class="cube-controls">
               <div class="formation-toggle" role="group" aria-label="Cube formation">
                 <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
                 <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
               </div>
+              <label class="stock-toggle"><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
             </div>
             <div id="seasonal-legend" class="season-legend"></div>
             <p id="explorer-scale"></p>
@@ -119,6 +120,7 @@
             <aside class="story-notes">
               <div class="story-legend cube-legend"><div id="cube-unit"></div><small id="unit-remainder"></small></div>
               <div id="story-formation" class="formation-toggle" role="group" aria-label="Cube formation"><button data-formation="mountain" aria-pressed="true">Mountain</button><button data-formation="tower" aria-pressed="false">Tower</button></div>
+              <label class="stock-toggle story-stock-toggle" hidden><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
               <p id="cube-scale-note" aria-hidden="true"></p>
               <details id="story-method">
                 <summary>Data &amp; method</summary>
@@ -164,17 +166,20 @@
         </div>
         <div class="geographic-tools">
           <div class="geographic-modes" role="group" aria-label="Glacier arrangement">
-            <button type="button" data-map-mode="map" aria-pressed="false">Explore on map</button>
-            <button type="button" data-map-mode="comparison" aria-pressed="true">Comparison</button>
+            <button type="button" data-map-mode="map" aria-pressed="true">Explore on map</button>
+            <button type="button" data-map-mode="comparison" aria-pressed="false">Comparison</button>
           </div>
           <button type="button" data-map-reset disabled>Reset camera</button>
           <button type="button" data-map-full aria-pressed="false">Full screen</button>
         </div>
       </header>
       <div class="geographic-body">
-        <div class="formation-toggle map-formation" role="group" aria-label="Cube formation">
+        <div class="map-formation cube-controls">
+        <div class="formation-toggle" role="group" aria-label="Cube formation">
           <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
           <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
+        </div>
+          <label class="stock-toggle"><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
         </div>
         <div class="geographic-stage">
           <div class="geographic-labels"><svg aria-hidden="true"></svg></div>
@@ -245,6 +250,13 @@
           <p><span id="arena-quantity-caption">Winter accumulation and summer mass loss</span> · <span id="arena-year-caption"></span></p>
         </header>
         <div class="arena-tools">
+          <div class="cube-controls">
+          <div class="formation-toggle" role="group" aria-label="Cube formation">
+                <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
+                <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
+              </div>
+            <label class="stock-toggle"><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
+          </div>
           <div class="orbit-controls"><button type="button" id="arena-engage" aria-pressed="false">Explore in 3D</button> <button id="arena-reset-orbit" type="button">Reset view</button></div>
           <div class="arena-year" role="group" aria-label="Hydrological year">
             <button type="button" id="arena-earlier" aria-label="Previous hydrological year">‹</button>
@@ -256,10 +268,6 @@
             <button type="button" data-mode="stock" aria-pressed="false">Modelled ice stock</button>
             <button type="button" data-mode="specific" aria-pressed="false">Specific Balance (mm w.e.)</button>
           </div>
-          <div class="formation-toggle" role="group" aria-label="Cube formation">
-                <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
-                <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
-              </div>
           <button type="button" id="arena-back" hidden>← All five glaciers</button>
         </div>
         <p id="arena-scroll-note">Scroll sideways to view all glaciers ↔</p>

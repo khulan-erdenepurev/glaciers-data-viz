@@ -4,7 +4,7 @@ import { mapSeasons } from './geographic-explorer-data.js';
 import { dualVolume, renderVolume } from './volume-format.js';
 import { scaleLinear, select, pointer } from 'd3';
 import { bindComponentLegend, mountSeasonLegend } from './season-legend.js';
-import { bindFormationToggle } from './formation-mode.js';
+import { bindFormationToggle, bindIceStockToggle } from './formation-mode.js';
 import { glaciers } from './data.js';
 import { municipalContext, nearestObservation, seasonalBalance, seasonalScale } from './seasonal-balance.js';
 
@@ -141,6 +141,7 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
     if (result) { component = result; inspect(); }
   }, { signal });
   bindFormationToggle(get('seasonal-formations'), formationMode, mode => scene?.setFormation(mode), signal);
+  bindIceStockToggle(get('seasonal-formations'), formationMode, visible => scene?.setIceStock(visible), signal);
   glacier.addEventListener('change', () => { loadHistory(); onSelection(glacier.value); }, { signal });
   year.addEventListener('change', () => showYear(records[year.selectedIndex]), { signal });
   for (const [id, dir] of [['year-back', -1], ['year-forward', 1]]) {

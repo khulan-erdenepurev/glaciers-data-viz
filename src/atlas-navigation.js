@@ -80,10 +80,10 @@ export function mountAtlasNavigation(story, updateMap) {
       prologue(openingProgress);
     } else {
       prologue(null);
-      if (chapter === 'individual' || chapter === 'explorer') updateMap(null);
-      story.setVisible(chapter === 'explorer' || chapter === 'individual');
+      if (chapter === 'explorer') updateMap(null);
+      story.setVisible(chapter === 'explorer');
       const pose = showStory ? story.syncScroll(chapter, progress) : null;
-      if (chapter !== 'individual' && chapter !== 'explorer') updateMap(narrative || map ? chapter : null, pose);
+      if (chapter !== 'explorer') updateMap(narrative || map ? chapter : null, pose);
     }
 
     if (cameraActive) story.camera?.activate(true);

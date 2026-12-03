@@ -190,10 +190,11 @@
 }
 
 /* Screen 01's story layout also hosts the larger scales and comparison. */
-#city, #switzerland { height: 255vh; }
-#comparison { height: 285vh; }
+#individual { height: 260vh; }
+#city, #switzerland { height: 290vh; }
+#comparison { height: 335vh; }
 #story[data-narrative] .story-composition {background: transparent}
-#story[data-narrative]:not([data-chapter="individual"]) #cube-stage {position: relative}
+#story[data-narrative] #cube-stage {position: relative}
 #story[data-narrative] #cube-stage > .geographic-stage {
   inset: 0;
   position: absolute;
@@ -222,8 +223,7 @@
 #story[data-narrative] .story-legend [data-map-legend] .tower-note {display:none}
 #story [hidden] {display:none}
 @media(min-width:900px) {
-  #story[data-narrative] .story-composition {right:calc(var(--gutter) + 235px);bottom:200px}
-  #story[data-chapter="comparison"] #cube-stage {width:76%;margin-left:24%}
+  #story[data-narrative] .story-composition {right:calc(var(--gutter) + 235px);bottom:235px}
   #story[data-chapter="comparison"] .story-legend {top:34%}
 }
 @media(max-width:899px) {
@@ -255,7 +255,6 @@
     top:calc(var(--bar) + 14% + var(--header-height,200px) + 24px);
     max-width:34%;
   }
-  #story[data-chapter="individual"] .story-composition {bottom:235px}
 }
 
 #story[data-chapter="comparison"] #chapter-lead {max-width: 34ch}
@@ -277,7 +276,6 @@
 #story[data-chapter="comparison"] [data-map-legend] .component-legend button {min-height:25px}
 #story #story-stock-reading {margin-top: .35rem}
 @media(min-width:900px) {
-  #story[data-chapter="comparison"] #cube-stage {width:66%;margin-left:34%}
   #story[data-chapter="explorer"] .season-readings {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));

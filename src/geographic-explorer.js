@@ -2,7 +2,7 @@ import { netHistory, swissDrinkingWater } from './atlas-story-data.js';
 import { measureCubes } from './cube-layout.js';
 import { connectInspection } from './inspection-leader.js';
 import { dualVolume, renderVolume } from './volume-format.js';
-import { bindFormationToggle } from './formation-mode.js';
+import { bindFormationToggle, bindIceStockToggle } from './formation-mode.js';
 import { bindComponentLegend, mountSeasonLegend } from './season-legend.js';
 import { defaultExplorerArrangement, defaultMapYear, createGeographicExplorerData, mapVolumePerCube } from './geographic-explorer-data.js';
 import { createGeographicExplorerScene } from './geographic-explorer-scene.js';
@@ -219,6 +219,9 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     scene?.inspect(part);
   }
   bindFormationToggle(root, formationMode, mode => scene?.setFormation(mode), signal);
+  for (const area of [root, document.querySelector('#story-controls')]) {
+    bindIceStockToggle(area, formationMode, visible => scene?.setIceStock(visible), signal);
+  }
 
   function stop() {
     clearInterval(timer);
@@ -339,6 +342,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
         else storyLeader(anchor, activeButton);
       }, story.camera);
       scene.setFormation(formationMode.current, true);
+      scene.setIceStock(formationMode.showIceStock);
       scene.setMode(state.mode);
       scene.show(formations);
       if (state.selected) scene.focus(state.selected);

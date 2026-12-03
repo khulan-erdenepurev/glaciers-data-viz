@@ -82,6 +82,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
   }
   let stockDetail, stockMesh, stockSlots, stockTower, stockCount, seasonEncoding, capMountain, capTower;
   let inspection = null, drawInspection;
+  let showIceStock = true;
   const picker = new Raycaster();
   const edge = waterCubeEdge;
   let unit;
@@ -199,7 +200,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
     renderer.localClippingEnabled = Boolean(seasonal || seasonalPose);
     mesh.visible = !seasonal;
     for (const pile of seasonMeshes) pile.visible = Boolean(seasonal || seasonalPose);
-    if (stockMesh) stockMesh.visible = Boolean(stockDetail);
+    if (stockMesh) stockMesh.visible = Boolean(stockDetail) && showIceStock;
     let inspectedAnchor;
     camera.updateMatrixWorld();
     function trackAnchor() {
@@ -255,7 +256,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
         const component = group === 0 ? 'winter' : 'summer';
         for (const face of pile.material) {
           face.color.set(face.userData.baseColor ??= '#' + face.color.getHexString());
-          if (inspection && inspection !== component) face.color.multiplyScalar(.55);
+          if (inspection && inspection !== component && (showIceStock || inspection !== 'stock')) face.color.multiplyScalar(.55);
         }
         let count = 0;
         const values = piles[group];
@@ -288,7 +289,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
 
     if (stockDetail) {
       const size = edge * edgeRatio;
-      for (let index = 0; index < stockCount; index++) {
+      for (let index = 0; index < stockCount && showIceStock; index++) {
         const slot = interpolateSlot(stockSlots[index], stockTower[index], layout);
         const fraction = index < stockDetail.count ? 1 : stockDetail.fraction;
         const { x, y, z, height: fill, cellY } = gridCubePose(slot, size, 1, fraction);
@@ -299,7 +300,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
         if (fraction < 1) partials.push(x, cellY, z, size);
         if (inspection === 'stock' && index % 61 === 0) trackAnchor();
       }
-      stockMesh.count = stockCount;
+      stockMesh.count = showIceStock ? stockCount : 0;
       stockMesh.instanceMatrix.needsUpdate = true;
       stockMesh.boundingSphere = null;
       for (const face of stockMesh.material) {
@@ -356,7 +357,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
 
     mesh.count = seasonal ? 0 : instance;
     mesh.instanceMatrix.needsUpdate = true;
-    renderer.domElement.dataset.activeCubes = String((stockDetail ? stockCount : instance) + (seasonal || seasonalPose ? seasonMeshes.reduce((total, pile) => total + pile.count, 0) : 0));
+    renderer.domElement.dataset.activeCubes = String((stockDetail ? stockMesh.count : instance) + (seasonal || seasonalPose ? seasonMeshes.reduce((total, pile) => total + pile.count, 0) : 0));
     renderer.domElement.dataset.cameraHalfHeight = String(halfHeight);
     renderer.domElement.dataset.formationProgress = layout.toFixed(4);
     partials.finish();
@@ -576,6 +577,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
 
   resize();
   return {
+    setIceStock(visible) { showIceStock = visible; draw(); },
     setInteraction(value) {
       interaction = value;
       unsubscribe = value?.subscribe(() => draw());
@@ -591,7 +593,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
       const rect = renderer.domElement.getBoundingClientRect();
       picker.setFromCamera(new Vector2((event.clientX - rect.left) / rect.width * 2 - 1,
         1 - (event.clientY - rect.top) / rect.height * 2), camera);
-      const hit = picker.intersectObjects(stockDetail ? [stockMesh, ...seasonMeshes] : seasonMeshes).find(({ object, point }) =>
+      const hit = picker.intersectObjects(stockDetail && showIceStock ? [stockMesh, ...seasonMeshes] : seasonMeshes).find(({ object, point }) =>
         !object.material[0].clippingPlanes || object.material[0].clippingPlanes[0].distanceToPoint(point) >= -1e-6);
       return hit ? hit.object === stockMesh ? 'stock' : hit.object === seasonMeshes[0] ? 'winter' : 'summer' : null;
     },

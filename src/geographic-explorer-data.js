@@ -5,7 +5,7 @@ import { waterCubeEdge, waterEquivalentCubeUnit } from './measurement-scale.js';
 import { createPileSlots, createTowerSlots, measureCubes } from './cube-layout.js';
 
 export const defaultMapYear = 2025;
-export const defaultExplorerArrangement = 'comparison';
+export const defaultExplorerArrangement = 'map';
 export const mapVolumePerCube = waterEquivalentCubeUnit;
 export const mapCubeSize = waterCubeEdge;
 

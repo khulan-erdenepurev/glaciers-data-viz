@@ -1,7 +1,7 @@
 import { encodeIceStock } from './ice-stock.js';
 import { dualVolume, renderVolume } from './volume-format.js';
 import { mountSeasonLegend } from './season-legend.js';
-import { bindFormationToggle } from './formation-mode.js';
+import { bindFormationToggle, bindIceStockToggle } from './formation-mode.js';
 import { arenaGlaciers, arenaModes, arenaCubeCapacity, arenaHistory, encodeGlacier, hydrologicalYear } from './arena-data.js';
 import { createArenaScene } from './arena-scene.js';
 import './arena.css';
@@ -219,6 +219,7 @@ export function mountGlacierArena(root, records, formationMode) {
   }, { signal });
 
   root.hidden = false;
+  bindIceStockToggle(root, formationMode, visible => scene?.setIceStock(visible), signal);
   bindFormationToggle(root, formationMode, mode => {
     scene?.setFormation(mode);
     render();
@@ -229,6 +230,7 @@ export function mountGlacierArena(root, records, formationMode) {
     try {
       scene = createArenaScene(get('.arena-cubes'), arenaCubeCapacity(records), arenaGlaciers.length, stockCapacity);
       scene.setFormation(formationMode.current, true);
+      scene.setIceStock(formationMode.showIceStock);
       const plot = get('.arena-plot');
       const engage = get('#arena-engage');
       function setEngaged(active) {

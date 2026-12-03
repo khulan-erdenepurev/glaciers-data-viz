@@ -139,8 +139,9 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const piles = new Map();
   let formations = [];
   let selected = null;
-  let mode = defaultExplorerArrangement, mixture = 1, framing = 'reset';
+  let mode = defaultExplorerArrangement, mixture = Number(defaultExplorerArrangement === 'comparison'), framing = 'reset';
   let inspection = null, spacing = 1;
+  let showIceStock = true;
   const rowWidth = () => spacing * data.glacierCount / 2 + stackBounds.radius + mapCubeSize;
   const waterCounts = [1, data.zurich.slots, data.swiss.slots];
   const waterBounds = waterCounts.map(count => framingEnvelope(waterSlots, count, mapCubeSize));
@@ -241,7 +242,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     const rowAlpha = narrative ? narrative.frame === 'comparison' ? revealGlaciers(narrative.fit) : 0 : 1;
     stockGrid.place(mapCubeSize, layout, glaciersVisible ? progress * rowAlpha * .31 : 0);
     const country = narrative?.frame === 'switzerland' ? narrative.fit : narrative?.frame === 'comparison' ? 1 : 0;
-    const resident = narrative?.frame === 'city' ? 1 - narrative.fit : 0;
+    const resident = narrative?.frame === 'individual' ? 1 : narrative?.frame === 'city' ? 1 - narrative.fit : 0;
     residentGrid.place(mapCubeSize, layout, resident);
     cityGrid.place(mapCubeSize, layout, narrative ? (1 - country) * (1 - resident) * .67 : 0);
     countryGrid.place(mapCubeSize, layout, narrative ? country * (1 - rowAlpha) * .56 : 0);
@@ -272,11 +273,11 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       const comparisonFit = Math.max(rowWidth() / (.91 * aspect), stackBounds.top * .68 + 2);
       const explorerFit = halfHeight / overviewZoom('comparison', aspect);
       const comparing = frame === 'comparison';
-      const [from, to] = frame === 'city' ? [waterFits[0], waterFits[1]]
+      const [from, to] = (frame === 'individual' || frame === 'city') ? [waterFits[0], waterFits[1]]
         : frame === 'switzerland' ? [waterFits[1], waterFits[2]] : [waterFits[2], comparisonFit];
       const frameY = bounds.map(({ top }) => top * .29);
       frameY[0] = mapCubeSize / 2;
-      const [startY, endY] = frame === 'city' ? [frameY[0], frameY[1]] :
+      const [startY, endY] = (frame === 'individual' || frame === 'city') ? [frameY[0], frameY[1]] :
         frame === 'switzerland' ? [frameY[1], frameY[2]] : [frameY[2], stackBounds.top * .33];
       controls.target.set(0, startY + (endY - startY) * fit, 0);
       direction.copy(viewDirection);
@@ -332,7 +333,8 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       moving ||= !narrative && !pileIsSettled(pile.progress, target);
       const mesh = stock ? stockMesh : meshes[season][Number(sign < 0)];
       const { mountain, tower } = pile;
-      const emphasizing = inspection?.id === glacier.id && inspection.component === mesh.userData.component;
+      const activeInspection = showIceStock || inspection?.component !== 'stock' ? inspection : null;
+      const emphasizing = activeInspection?.id === glacier.id && activeInspection.component === mesh.userData.component;
       const visibleCells = (pile.encoding.count + pile.encoding.fraction) * reveal;
       const limit = narrative ? Math.ceil(visibleCells) : pile.progress.length;
       for (let index = 0; index < limit; index++) {
@@ -350,6 +352,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
         const center = centers.get(glacier.id);
         transform.position.set(center.x + x, mount + y, center.z + z);
         transform.scale.set(mapCubeSize, fill, mapCubeSize);
+        if (stock && !showIceStock) continue;
         if (fraction < 1 && amount > .998) outlines.push(center.x + x, mount + cellY, center.z + z, mapCubeSize);
         if (emphasizing && index % (stock ? 83 : 7) === 0) {
           const point = projectAnchor(transform.position, camera, width, height);
@@ -357,7 +360,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
         }
         transform.updateMatrix();
         owners.get(mesh)[mesh.count] = glacier.id;
-        tint.set(inspection && !emphasizing ? "#8f9eae" : focused && selected !== glacier.id ? "#a6b6c2" : "#ffffff");
+        tint.set(activeInspection && !emphasizing ? "#8f9eae" : focused && selected !== glacier.id ? "#a6b6c2" : "#ffffff");
         mesh.setColorAt(mesh.count,tint);
         mesh.setMatrixAt(mesh.count++, transform.matrix);
         if (sign > 0) tops.set(glacier.id, Math.max(tops.get(glacier.id) ?? 0, mount + y + fill / 2));
@@ -494,6 +497,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   return {
     show, dispose, pick,
     inspect(part) { inspection = part; animate(); },
+    setIceStock(visible) { showIceStock = visible; animate(); },
     setFormation(mode, immediate = false) {
       layoutTarget = Number(mode === 'tower');
       if (immediate) layout = layoutTarget;

@@ -29,6 +29,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
   const towerSlots = createTowerSlots(capacity);
   const mountainBounds = framingEnvelope(layoutSlots, capacity, edge);
   const towerBounds = framingEnvelope(towerSlots, capacity, edge);
+  let showIceStock = true;
   let stockMesh, stockMountain, stockTower, stockMountainBounds, stockTowerBounds;
   let layout = 0, layoutTarget = 0;
   camera.position.copy(viewDirection).multiplyScalar(cameraDistance);
@@ -132,6 +133,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
       moving ||= !pileIsSettled(pile.progress, pile.target) || Math.abs(pile.position - pile.destination) > 0.0001;
       const side = Number(pile.sign < 0);
       const isStock = pile.season === 2;
+      if (isStock && !showIceStock) continue;
       const mesh = isStock ? stockMesh : meshes[pile.season][side];
       const offset = gridMultiple((pile.position - .5) * columns * columnStep, edge);
       pile.progress.forEach((amount, index) => {
@@ -253,7 +255,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
     renderer.dispose();
     renderer.domElement.remove();
   }
-  return { show, dispose, setFormation(mode, immediate = false) {
+  return { show, dispose, setIceStock(visible) { showIceStock = visible; animate(); }, setFormation(mode, immediate = false) {
     layoutTarget = Number(mode === 'tower');
     if (immediate) layout = layoutTarget;
     animate();

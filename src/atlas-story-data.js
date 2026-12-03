@@ -14,7 +14,7 @@ export function waterStoryPose(chapter, { accumulation, handoff }, resident, zur
   const fill = revealBetween(accumulation, 0, 1);
   if (chapter === 'individual') {
     const reading = resident * fill;
-    return { reading, water: reading };
+    return { reading, water: reading, fit: 0, frame: 'individual', stock: 0, seasonal: 0, exit: 0 };
   }
   if (chapter === 'city' || chapter === 'switzerland') {
     const city = chapter === 'city';
