@@ -14,13 +14,15 @@ const svgNS = 'http://www.w3.org/2000/svg';
 
 export function mountGeographicExplorer(root, observations, story, formationMode) {
   const data = createGeographicExplorerData(geography, observations);
-  data.zurich = measureCubes(story.zurich.volumeM3 ?? 0, mapVolumePerCube, Infinity);
+  const cityVolume = story.zurich.volumeM3 ?? 0;
+  data.zurich = { ...measureCubes(cityVolume, mapVolumePerCube, Infinity), volume: cityVolume };
   data.swiss = measureCubes(swissDrinkingWater.volumeM3, mapVolumePerCube, Infinity);
   data.waterCapacity = Math.max(data.zurich.slots, data.swiss.slots);
   const state = { year: defaultMapYear, selected: null, mode: defaultExplorerArrangement };
   root.dataset.mapMode = state.mode;
   let pinned = null, hovered = null, activeButton;
   let narrativeChapter;
+  let lastOutsideView;
   let workspaceYear = defaultMapYear;
   let formations = data.formationsFor(state.year);
   let scene, timer;
@@ -35,6 +37,10 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const cityLabel = document.createElement('span');
   cityLabel.className = 'story-city-anchor';
   cityLabel.textContent = 'Zürich';
+  const cityValue = document.createElement('small');
+  cityValue.textContent = dualVolume(cityVolume);
+  cityValue.dataset.shortVolume = dualVolume(cityVolume).split(' · ')[0];
+  cityLabel.append(cityValue);
   cityLabel.hidden = true;
   overlay.append(cityLabel);
   const leaders = overlay.querySelector('svg');
@@ -220,8 +226,9 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     play.textContent = 'Play history';
   }
   function setYear(value) {
-    state.year = Math.max(+year.min, Math.min(+year.max, Number(value)));
-    year.value = state.year;
+    const next = Math.max(+year.min, Math.min(+year.max, Number(value)));
+    if (state.year === next) return;
+    year.value = state.year = next;
     formations = data.formationsFor(state.year);
     scene?.show(formations);
     renderReadings();
@@ -330,7 +337,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       scene = createGeographicExplorerScene(stage, data, drawLabels, story.renderer, anchor => {
         if (narrativeChapter === 'glacier-map') leader(anchor, activeButton);
         else storyLeader(anchor, activeButton);
-      }, story.orbit);
+      }, story.camera);
       scene.setFormation(formationMode.current, true);
       scene.setMode(state.mode);
       scene.show(formations);
@@ -383,6 +390,26 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const storyKey = document.querySelector('#cube-unit');
   const storyRemainder = document.querySelector('#unit-remainder');
   let labelFill;
+  let expandedStage = false;
+  function positionStage(exit) {
+    if (!exit && !expandedStage) return false;
+    expandedStage = exit > 0;
+    stage.classList.toggle('stage-handoff', expandedStage);
+    storyComposition.closest('#story').style.setProperty('--story-interface', 1 - exit);
+    if (!expandedStage) {
+      for (const prop of ['inset', 'left', 'top', 'width', 'height']) stage.style.removeProperty(prop);
+      return true;
+    }
+    const bounds = storyStage.getBoundingClientRect();
+    Object.assign(stage.style, {
+      inset: 'auto',
+      left: `${-bounds.left * exit}px`,
+      top: `${-bounds.top * exit}px`,
+      width: `${bounds.width + (innerWidth - bounds.width) * exit}px`,
+      height: `${bounds.height + (innerHeight - bounds.height) * exit}px`,
+    });
+    return true;
+  }
   function updateStoryLabels(pose) {
     const fill = pose?.seasonal ?? 1;
     if (fill === labelFill) return;
@@ -395,6 +422,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
 
   return function updateMap(chapter, pose) {
     const active = chapter === 'glacier-map';
+    if (!active) lastOutsideView = document.body.dataset.view;
     const changed = narrativeChapter !== chapter;
     if (changed && narrativeChapter === 'glacier-map') {
       workspaceYear = state.year;
@@ -404,6 +432,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     if (!chapter) {
       scene?.setVisible(false);
       if (changed) {
+        positionStage(0);
         stageParent.prepend(stage);
         legendHome.append(legend);
         storyKey.hidden = storyRemainder.hidden = false;
@@ -412,6 +441,14 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       return;
     }
     if (changed) {
+      const returningFromDetail = ['arena', 'explorer'].includes(lastOutsideView);
+      if (active && !returningFromDetail) {
+        state.mode = defaultExplorerArrangement;
+        for (const button of root.querySelectorAll('[data-map-mode]')) {
+          button.setAttribute('aria-pressed', String(button.dataset.mapMode === state.mode));
+        }
+        scene?.setMode(state.mode);
+      }
       root.toggleAttribute('data-narration', !active);
       root.dataset.mapMode = active ? state.mode : 'comparison';
       const host = active ? stageParent : storyStage;
@@ -426,7 +463,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
         scene?.focus(null);
       } else {
         setYear(workspaceYear);
-        scene?.focus(state.selected);
+        scene?.focus(state.selected, returningFromDetail);
       }
       if (comparison) {
         const table = get('table').cloneNode(true);
@@ -436,7 +473,8 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     start();
     if (!scene) document.querySelector('#cube-render-status').textContent = '3D rendering is unavailable. Read the values in Data & method.';
     scene?.setVisible(true);
-    if (changed) scene?.resize();
+    const sizeChanged = positionStage(pose?.exit ?? 0);
+    if (changed || sizeChanged) scene?.resize();
     if (pose) updateStoryLabels(pose);
     scene?.enter(active ? null : pose, active);
   };

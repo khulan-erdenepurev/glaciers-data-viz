@@ -3,7 +3,6 @@ import { findZurich } from './annual-water.js';
 import { mountAtlasNavigation } from './atlas-navigation.js';
 import './style.css';
 import { ablationFaces, iceFaces, stockFaces, waterFaces } from './season-materials.js';
-import { createOrbit } from './orbit.js';
 import { loadCities, loadGlaciers } from './load.js';
 import { glaciers } from './data.js';
 import { arenaGlaciers } from './arena-data.js';
@@ -17,6 +16,7 @@ import './editorial.css';
 import './exhibition.css';
 import './refinement.css';
 import './grid-exhibition.css';
+import './explorer-workspace.css';
 
 document.documentElement.style.setProperty('--ice-cube', iceFaces[4]);
 document.documentElement.style.setProperty('--water-cube', waterFaces[4]);
@@ -34,9 +34,8 @@ const status = document.querySelector('#status');
 try {
   const [observations, cities, arenaRecords] = await Promise.all([loadGlaciers(), loadCities(), loadGlaciers(arenaGlaciers)]);
   status.textContent = `Loaded ${observations.length} observations for ${glaciers.length} glaciers and annual water use for Zürich.`;
-  const orbit = createOrbit();
   const formationMode = createFormationMode();
-  const story = mountWaterStory(findZurich(cities), observations, orbit, formationMode);
+  const story = mountWaterStory(findZurich(cities), observations, formationMode);
   mountGlacierArena(document.querySelector('#arena'), arenaRecords, formationMode);
   const updateMap = mountGeographicExplorer(document.querySelector('#glacier-map'), observations, story, formationMode);
   status.classList.add('visually-hidden');

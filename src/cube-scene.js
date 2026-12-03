@@ -16,7 +16,7 @@ import { seasonalFrame } from './seasonal-frame.js';
 import { advanceTransitionCounts, scaleTransition } from './scale-transition.js';
 import { chapterFrame, chapterCameraAt, framingEnvelope, mixFrame, viewDirection } from './camera-framing.js';
 
-export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, orbit } = {}) {
+export function createCubeScene(container, { comparisonLimit = maxCubesPerPile } = {}) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   container.append(renderer.domElement);
@@ -100,7 +100,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
   let animatingPair = false;
   let seasonalPose;
   let individualPose;
-  let view = orbitView(viewDirection, orbit.angle);
+  const view = orbitView(viewDirection, 0);
+  let interaction, unsubscribe;
+  const interactionTarget = new Vector3();
   const separation = scale => edge * scale.edgeRatio * (container.parentElement.clientWidth <= 540 ? 12 : 14);
 
   function settledFrame(scale, count, aspect) {
@@ -184,8 +186,10 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     const distance = Math.max(20, halfHeight * 4, largestEdge * 40);
     camera.far = distance * 4;
     const { direction, right, up } = view;
+    camera.zoom = 1;
     camera.position.copy(center).addScaledVector(direction, distance);
     camera.lookAt(center);
+    interaction?.apply(camera, direction, interactionTarget.copy(center), distance, halfHeight, width, height);
     camera.updateProjectionMatrix();
 
     datum.visible = Boolean(seasonal || seasonalPose || activeScale?.comparison);
@@ -202,7 +206,8 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       const point = projectAnchor(transform.position, camera, width, height);
       if (point && (!inspectedAnchor || inspectedAnchor.x < point.x)) inspectedAnchor = point;
     }
-    container.parentElement.style.setProperty('--season-zero', `${50 + center.dot(up) / (2 * halfHeight) * 100}%`);
+    const axis = new Vector3().project(camera);
+    container.parentElement.style.setProperty('--season-zero', `${(1 - axis.y) * 50}%`);
     const resident = Boolean(activeScale?.individual && !scrollPose);
     const gridEdge = edge * (scrollPose && scrollPose.t > .58 ? scrollPose.to.edgeRatio : edgeRatio);
     grid.place(gridEdge, layout, resident ? 0 : 1);
@@ -545,15 +550,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     draw();
   }
 
-  const unsubscribe = orbit.subscribe(() => {
-    view = orbitView(viewDirection, orbit.angle);
-    seasonalFit = undefined;
-    draw();
-  });
-
   function dispose() {
     observer.disconnect();
-    unsubscribe();
+    unsubscribe?.();
     cancelAnimationFrame(frame);
     mesh.dispose();
     seasonMeshes.forEach(pile => {
@@ -577,6 +576,10 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
 
   resize();
   return {
+    setInteraction(value) {
+      interaction = value;
+      unsubscribe = value?.subscribe(() => draw());
+    },
     renderer, show, scrubScale, scrubComparison, scrubSeasons, dispose,
     setInspection(component, onDraw) {
       inspection = component;

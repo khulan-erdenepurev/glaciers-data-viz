@@ -14,6 +14,7 @@ export function connectInspection(stage, legend, container = stage.parentElement
   dot.setAttribute('r', '2');
   svg.classList.add('component-leader');
   svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('hidden', '');
   svg.append(line, dot);
   container.append(svg);
   return (anchor, button) => {

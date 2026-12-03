@@ -1,12 +1,12 @@
 import { reliefSections } from './aletsch-wire.js';
 import { Scene, Group, PerspectiveCamera, BufferGeometry, Float32BufferAttribute, ShaderMaterial, DoubleSide,
-  Mesh, LineSegments, LineBasicMaterial } from 'three';
+  Mesh, LineSegments, LineBasicMaterial, Vector3 } from 'three';
 import relief from './assets/aletsch-relief.json' with { type: 'json' };
 import { revealBetween as ease } from './narrative-handoff.js';
 
 export const openingStops = ['opening','aletsch','storage','human-scale'];
 
-export function mountPrologue(root, renderer) {
+export function mountPrologue(root, renderer, interaction) {
   const stage = root.querySelector('.relief-stage');
   const text = [...root.querySelectorAll('.opening-copy')];
   const scene = new Scene(), group = new Group();
@@ -33,7 +33,16 @@ export function mountPrologue(root, renderer) {
   const sections = new LineSegments(sectionGeometry, wire);
   group.add(sections);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  return function render(progress) {
+  const target = new Vector3(), direction = new Vector3();
+  let current = null;
+  const unsubscribe = interaction?.subscribe(() => { if (current !== null) render(current); });
+  if (import.meta.hot) import.meta.hot.dispose(() => unsubscribe?.());
+  return function update(progress) {
+    current = progress;
+    render(progress);
+  };
+
+  function render(progress) {
     root.hidden = progress === null;
     if(root.hidden) return;
     const t = reduced.matches ? Math.round(progress) : progress;
@@ -54,7 +63,13 @@ export function mountPrologue(root, renderer) {
     const enter=ease(t,1.1,2.15), depart=ease(t,2.15,3.8);
     const distance = (width < 650 ? 47 : 32) * (1 - enter) + 12 * enter - depart * 7;
     camera.position.set(distance * .22 + 2.2 * enter, distance * .76 - 5.8 * enter, distance);
-    camera.lookAt(-2.4 * enter, -.6 * enter, -1.2 * enter); camera.updateProjectionMatrix();
+    target.set(-2.4 * enter, -.6 * enter, -1.2 * enter);
+    direction.copy(camera.position).sub(target);
+    const radius = direction.length();
+    camera.zoom = 1;
+    camera.lookAt(target);
+    interaction?.apply(camera, direction.normalize(), target, radius, radius * .31, width, height);
+    camera.updateProjectionMatrix();
     group.rotation.y=-.48+.55*ease(t,.15,1.85);
     group.scale.y=1.6;
     ice.uniforms.opacity.value=ease(t,.12,.9)*(1-ease(t,1.38,1.96));

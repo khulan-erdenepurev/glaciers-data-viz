@@ -22,7 +22,7 @@ test('the story model supplies the same exact water volume to the readout and cu
   assert.equal(pose('comparison', 0).water, pose('switzerland', 1).water);
   assert.equal(pose('comparison', 1).water, zurich);
   assert.equal(pose('comparison', .4).seasonal, 0);
-  assert.equal(pose('comparison', 1, 1).water, 0);
+  assert.equal(pose('comparison', 1, 1).water, zurich);
   assert.equal(pose('comparison', 1, 1).stock, 1);
   assert.equal(pose('comparison', 1, 1).seasonal, 1);
   assert.equal(measureCubes(zurich, waterEquivalentCubeUnit).slots, 85);

@@ -23,7 +23,11 @@
       </nav>
     </header>
     <section id="prologue" aria-label="Water stored in ice">
-      <div class="relief-stage" aria-hidden="true"></div>
+      <div class="relief-stage"></div>
+      <div class="prologue-camera orbit-controls" hidden>
+        <button type="button" data-narrative-camera aria-pressed="false">Camera mode</button>
+        <button type="button" data-narrative-reset>Reset camera</button>
+      </div>
       <div class="opening-copy opening-question"><small>Swiss Alps &nbsp; / &nbsp; Cryosphere</small><h2>How much water<br>is in <em>a glacier?</em></h2></div>
       <div class="opening-copy relief-title"><small>Valais, Switzerland &nbsp; / &nbsp; SGI B36-26</small><h2>Great Aletsch<br><em>Glacier</em></h2><p>How much water is stored here?</p></div>
       <div class="opening-copy storage-copy"><small>Stored water equivalent &nbsp; / &nbsp; 2016 estimate</small><h2>10.5 <em>billion m³</em></h2><div class="storage-litres">10.5 trillion litres</div><p>The approximate volume of water stored as ice in the Great Aletsch Glacier in 2016.</p>
@@ -69,7 +73,9 @@
             <div id="season-axis" hidden aria-hidden="true"><span>Zero plane</span></div>
           </div>
           <div id="view-controls" class="story-control orbit-controls" hidden>
-            <span>Drag sideways to rotate</span><button id="reset-orbit" type="button">Reset view</button>
+            <span>Drag to orbit · Shift-drag to pan</span>
+            <button type="button" data-narrative-camera aria-pressed="false">Camera mode</button>
+            <button type="button" data-narrative-reset>Reset camera</button>
           </div>
           <p id="cube-render-status" role="status"></p>
           <section id="explorer-readings" hidden aria-label="Seasonal observations">

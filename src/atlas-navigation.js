@@ -27,7 +27,7 @@ export function mountAtlasNavigation(story, updateMap) {
   const options = { signal: controller.signal };
   let destination, frame, active, workspace;
   const opening = openingStops.map(id => document.getElementById(id));
-  const prologue = mountPrologue(document.querySelector('#prologue'), story.renderer);
+  const prologue = mountPrologue(document.querySelector('#prologue'), story.renderer, story.camera);
   const continuation = document.querySelector('.continue-story');
   let scrollHeight = innerHeight;
 
@@ -68,6 +68,11 @@ export function mountAtlasNavigation(story, updateMap) {
     layers[2].style.visibility = arena ? 'visible' : 'hidden';
     layers[2].inert = !arena;
 
+    const relief = intro && openingProgress > .12 && openingProgress < 3.12;
+    const cameraActive = relief || showStory;
+    document.querySelector('.prologue-camera').hidden = !relief || !story.renderer;
+    // Release the narrative controls before the Explorer claims the shared canvas.
+    if (!cameraActive) story.camera?.activate(false);
     const progress = reduced.matches ? { accumulation: 1, fraction: 0, handoff: 0 } : { accumulation, fraction, handoff };
     if (intro) {
       story.setVisible(false);
@@ -80,6 +85,8 @@ export function mountAtlasNavigation(story, updateMap) {
       const pose = showStory ? story.syncScroll(chapter, progress) : null;
       if (chapter !== 'individual' && chapter !== 'explorer') updateMap(narrative || map ? chapter : null, pose);
     }
+
+    if (cameraActive) story.camera?.activate(true);
 
     if (chapter !== active) {
       active = chapter;

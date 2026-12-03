@@ -25,7 +25,7 @@ export function waterStoryPose(chapter, { accumulation, handoff }, resident, zur
   }
   const seasonal = revealBetween(fill, .48, 1);
   const exit = revealBetween(handoff, 0, 1);
-  return { reading: null, water: lerp(swissDrinkingWater.volumeM3, zurich, fill) * (1 - exit),
+  return { reading: null, water: lerp(swissDrinkingWater.volumeM3, zurich, fill),
     fit: fill, frame: 'comparison', stock: revealBetween(fill, 0, .48), seasonal, exit };
 }
 

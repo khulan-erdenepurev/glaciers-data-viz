@@ -2,7 +2,7 @@ import { dualVolume, renderVolume } from './volume-format.js';
 import { cubeLegend } from './season-legend.js';
 import { bindFormationToggle } from './formation-mode.js';
 import { revealBetween } from './narrative-handoff.js';
-import { bindOrbit } from './orbit.js';
+import { mountNarrativeCamera } from './narrative-camera.js';
 import { mountGlacierExplorer } from './glacier-explorer.js';
 import { annualResidentWater, annualZurichWater, zurichResidentIndicator } from './annual-water.js';
 import { individualScale } from './scale-transition.js';
@@ -19,7 +19,7 @@ const chapters = {
   comparison: ['04 / Water and ice', 'One city vs. five glaciers.', 'Zürich’s annual water use alongside five glaciers in 2024/25.', 'Combined annual net balance', 'Five glaciers · 2024/25'],
 };
 
-export function mountWaterStory(zurich, observations, orbit, formationMode) {
+export function mountWaterStory(zurich, observations, formationMode) {
   const story = document.querySelector('#story');
   const get = id => story.querySelector(`#${id}`);
   let glacier = glaciers[0];
@@ -45,14 +45,15 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
 
   story.hidden = false;
   try {
-    scene = createCubeScene(stage, { orbit });
+    scene = createCubeScene(stage);
   } catch {
     stage.hidden = true;
     get('cube-render-status').textContent = 'WebGL is unavailable. The calculated volumes are still shown.';
   }
 
   get('view-controls').hidden = !scene;
-  if (scene) bindOrbit(stage.parentElement, orbit, get('reset-orbit'), signal, () => chapter !== 'comparison');
+  const camera = mountNarrativeCamera(scene?.renderer.domElement);
+  scene?.setInteraction(camera);
   const explorer = mountGlacierExplorer({ get, observations, zurich, scene, signal, formationMode,
     onSelection(glacierId) { glacier = glaciers.find(item => item.id === glacierId); },
   });
@@ -77,9 +78,7 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
       const detail = next === 'explorer';
       story.dataset.chapter = next;
       story.toggleAttribute('data-narrative', !detail);
-      get('view-controls').hidden = !scene || next === 'comparison';
-      stage.parentElement.tabIndex = next === 'comparison' ? -1 : 0;
-      stage.parentElement.setAttribute('aria-label', next === 'comparison' ? 'Scroll-driven five-glacier comparison.' : '3D view. Drag sideways or use the left and right arrow keys to rotate.');
+      get('view-controls').hidden = !scene;
       const [index, title, introduction, label, basis] = detail
         ? ['Seasonal record / GLAMOS', 'Seasonal glacier balances', 'Follow glacier stock and seasonal change through the observed years.']
         : chapters[next];
@@ -128,13 +127,14 @@ export function mountWaterStory(zurich, observations, orbit, formationMode) {
       controller.abort();
       measureHeader.disconnect();
 
+      camera?.dispose();
       scene?.dispose();
     });
   }
 
   return {
     syncScroll,
-    orbit,
+    camera,
     renderer: scene?.renderer,
     zurich: zurichWater,
     setVisible: value => scene?.setVisible(value),
