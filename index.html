@@ -108,6 +108,7 @@
               <p class="reading-label" id="water-reading-label"></p>
               <p class="primary-figure" id="cube-values" aria-live="polite"></p>
               <p class="reading-caption" id="water-basis"></p>
+              <p id="story-stock-reading" class="reading-caption" hidden></p>
             </section>
             <aside class="story-notes">
               <div class="story-legend cube-legend"><div id="cube-unit"></div><small id="unit-remainder"></small></div>
@@ -118,6 +119,7 @@
                 <div>
                   <p id="cube-accounting"></p>
                   <p id="water-definition" hidden><span id="water-provenance"></span> <a id="water-source">Water source</a></p>
+                  <div id="story-comparison-details"></div>
                 </div>
               </details>
             </aside>
@@ -134,9 +136,6 @@
     </main>
     <div id="map-stop" class="atlas-stop" aria-hidden="true"></div>
     <section id="glacier-map" class="geographic-explorer" aria-labelledby="geographic-title">
-      <header class="narrative-water-header" hidden>
-        <p class="chapter-index"></p><h2 tabindex="-1"></h2><p class="narrative-water-lead"></p>
-      </header>
       <header class="geographic-header">
         <div class="geographic-intro">
           <a class="workspace-back" href="#comparison" data-atlas-link>← Back to story</a>
@@ -167,14 +166,6 @@
         </div>
       </header>
       <div class="geographic-body">
-        <div class="narrative-water-readings" hidden>
-          <div data-story-water="zurich">
-            <span>Zürich / annual estimate</span><strong></strong>
-            <details><summary>Exact volume &amp; source</summary><p data-story-water-exact></p><a data-story-city-source>Zürich municipal indicator ↗</a></details>
-          </div>
-          <div data-story-water="swiss"><span>Switzerland / 2024 public supply</span><strong></strong></div>
-          <a data-story-water-source href="https://dam-api.bfs.admin.ch/hub/api/dam/assets/36768514/master#page=2">Swiss Federal Statistical Office ↗</a>
-        </div>
         <div class="formation-toggle map-formation" role="group" aria-label="Cube formation">
           <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
           <button type="button" data-formation="tower" aria-pressed="false">Tower</button>

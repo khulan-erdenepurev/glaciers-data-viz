@@ -36,7 +36,7 @@ test('stock is estimated from observed area and remains separate from seasonal a
   assert.match(stockModel.source, /2014RG000470/);
   const annual = mapSeasons(record).reduce((sum, part) => sum + part.volume, 0);
   assert.equal(annual, record.annual * record.area * 1000);
-  for (const slots of [createPileSlots(stock.slots), createTowerSlots(stock.slots, 35)]) {
+  for (const slots of [createPileSlots(stock.slots), createTowerSlots(stock.slots)]) {
     const occupied = new Set(slots.map(({x,y,z}) => `${x},${y},${z}`));
     assert.equal(occupied.size, stock.slots);
     for (const {x,y,z} of slots) {

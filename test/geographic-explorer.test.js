@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { polygonContains } from 'd3';
 import { parseGlacierBalances, glaciers } from '../src/data.js';
-import { createPileSlots } from '../src/cube-layout.js';
+import { createPileSlots, createTowerSlots } from '../src/cube-layout.js';
+import { supportedCapSlots } from '../src/glacier-formation.js';
 import {
   createGeographicExplorerData, defaultMapYear, lv95ToScene, mapCubePose, mapCubeSize,
   mapSeasons, mapSlotIndex, mapVolumePerCube,
@@ -13,6 +14,25 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const geography = JSON.parse(read('../data/processed/swiss-glacier-map.json'));
 const observations = parseGlacierBalances(read('../data/massbalance_2025_r2025/massbalance_fixdate_2025_r2025.csv'));
 const map = createGeographicExplorerData(geography, observations);
+
+test('every historical positive layer sits on the modelled stock lattice in both forms', () => {
+  const layouts = [
+    [createPileSlots(map.stockCapacity), createPileSlots(map.slotCapacity)],
+    [createTowerSlots(map.stockCapacity), createTowerSlots(map.slotCapacity)],
+  ];
+  for (const year of new Set(observations.map(row => row.year))) {
+    for (const { stock, seasons } of map.formationsFor(year)) {
+      const positive = seasons.filter(part => part.sign > 0 && part.slots);
+      const indices = positive.flatMap(part => Array.from({ length: part.slots }, (_, i) => mapSlotIndex(part, i)));
+      if (!stock.count || !indices.length) continue;
+      assert.equal(new Set(indices).size, indices.length);
+      for (const [body, seasonal] of layouts) {
+        const cap = supportedCapSlots(body, stock, seasonal, Math.max(...indices) + 1);
+        for (const index of indices) assert.ok(cap[index].base > 0 && cap[index].y >= cap[index].base);
+      }
+    }
+  }
+});
 
 test('all five inventory points are inside the Swiss outline and use the same LV95 scene transform', () => {
   const fixtures = {

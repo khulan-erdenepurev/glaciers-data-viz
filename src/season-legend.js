@@ -15,11 +15,10 @@ export function cubeLegend(unit, context) {
 export function mountSeasonLegend(container) {
   container.classList.add('cube-legend');
   container.innerHTML = cubeLegend(waterEquivalentCubeUnit, 'Water equivalent') + `
-    <p class="season-colours">Pale ice · winter / Cyan · summer</p>
-    <p>Zero plane · accumulation (+) above, ablation (−) below.</p>
+    <p class="season-colours">Deep blue · ice stock / Pale ice · winter / Cyan · summer</p>
+    <p>Zero plane · positive balance sits above it, on the ice body. Negative balance extends below.</p>
     <p>Annual net is the signed sum of both seasons.</p>
-    <p class="tower-note seasonal-layer-note">Tower · up to ${towerSide ** 2} cubes per layer</p>
-    <p class="tower-note stock-layer-note">Stock tower · up to 1,225 cubes per layer</p>`;
+    <p class="tower-note seasonal-layer-note">Tower · ${towerSide} × ${towerSide} footprint, up to ${towerSide ** 2} cubes per layer</p>`;
 }
 
 export const componentLabels = {

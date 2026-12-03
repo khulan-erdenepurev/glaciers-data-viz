@@ -135,7 +135,7 @@ export function mountGlacierArena(root, records, formationMode) {
     get('#arena-kicker').textContent = duel ? '07 / Paired observations' : '07 / Comparative observations';
     get('#arena-scroll-note').textContent = duel ? 'Scroll sideways to view both glaciers ↔' : 'Scroll sideways to view all glaciers ↔';
     get('#arena-year-caption').textContent = hydrologicalYear(year);
-    get('#arena-quantity-caption').textContent = mode === 'stock' ? 'Modelled ice stock' : 'Winter accumulation and summer mass loss';
+    get('#arena-quantity-caption').textContent = mode === 'stock' ? 'Modelled ice stock' : 'Ice stock and seasonal balances';
     yearControl.value = year;
     const index = years.indexOf(year);
     earlier.disabled = index <= 0;
@@ -190,7 +190,7 @@ export function mountGlacierArena(root, records, formationMode) {
     get('#arena-definition').textContent = mode === 'stock' ? 'Deep blue shows estimated ice stock from GLAMOS area. The estimated stock is a separate quantity from seasonal change.' : mode === 'volume'
       ? 'Total volume in m³ = specific balance in mm × area in km² × 1,000.'
       : 'Readings use specific balance per unit area. Cubes still show total volume.';
-    scene?.show(data, mode === 'stock');
+    scene?.show(data);
   }
 
   function stepYear(step) {

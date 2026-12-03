@@ -1,6 +1,8 @@
 import { projectAnchor } from './inspection-leader.js';
 import { addCubeGrid, addPartialOutlines } from './grid-render.js';
 import { gridCubePose } from './cube-grid.js';
+import { supportedCapSlots } from './glacier-formation.js';
+import { mapSlotIndex } from './geographic-explorer-data.js';
 import { waterCubeEdge } from './measurement-scale.js';
 import {
   Raycaster, Vector2, BoxGeometry, DoubleSide, EdgesGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, InstancedMesh, LineBasicMaterial, LineSegments,
@@ -78,7 +80,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       return slots;
     });
   }
-  let stockDetail, stockMesh, stockSlots, stockTower, stockCount;
+  let stockDetail, stockMesh, stockSlots, stockTower, stockCount, seasonEncoding, capMountain, capTower;
   let inspection = null, drawInspection;
   const picker = new Raycaster();
   const edge = waterCubeEdge;
@@ -118,8 +120,17 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
 
   function desiredFrame(aspect) {
     if (stockDetail) {
-      const stockFrame = chapterFrame(layout < .5 ? stockSlots : stockTower, stockCount, edge * edgeRatio, aspect);
-      return { ...stockFrame, halfHeight: stockFrame.halfHeight * 1.1 };
+      const size = edge * edgeRatio;
+      const alignedBody = layout < .5 ? stockSlots : stockTower;
+      const body = framingEnvelope(alignedBody, stockCount, size);
+      const cap = framingEnvelope(layout < .5 ? capMountain : capTower, capMountain.length, size);
+      const below = framingEnvelope(layout < .5 ? slots : towerSlots,
+        Math.max(0, ...seasonEncoding.filter(part => part.sign < 0).map(part =>
+          part.slots ? mapSlotIndex(part, part.slots - 1) + 1 : 0)), size);
+      const top = Math.max(body.top, cap.top);
+      const radius = Math.max(body.radius, cap.radius, below.radius);
+      return { center: new Vector3(0, (top - below.top) / 2, 0), halfHeight:
+        1.16 * Math.max(radius / aspect, (top + below.top) / 2 + radius * Math.hypot(view.up.x, view.up.z)) + size };
     }
     if (seasonalPose) {
       const { t, counts, scale, seasonCounts, signs } = seasonalPose;
@@ -183,7 +194,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     datum.rotation.y = Math.atan2(direction.x, direction.z);
     renderer.localClippingEnabled = Boolean(seasonal || seasonalPose);
     mesh.visible = !seasonal;
-    for (const pile of seasonMeshes) pile.visible = !stockDetail && Boolean(seasonal || seasonalPose);
+    for (const pile of seasonMeshes) pile.visible = Boolean(seasonal || seasonalPose);
     if (stockMesh) stockMesh.visible = Boolean(stockDetail);
     let inspectedAnchor;
     camera.updateMatrixWorld();
@@ -247,13 +258,20 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
         for (let index = 0; index < length; index++) {
           const amount = typeof values === 'number' ? Math.min(1, values - index) : values[index];
           if (amount <= 0) continue;
-          const slot = interpolateSlot(slots[index], towerSlots[index], layout);
+          const encoding = stockDetail && seasonEncoding[group];
+          const slotIndex = encoding ? mapSlotIndex(encoding, index) : index;
+          const capped = encoding && sign > 0;
+          const from = (capped ? capMountain : slots)[slotIndex], to = (capped ? capTower : towerSlots)[slotIndex];
+          if (!from || !to) continue;
+          const mount = ((from.base ?? 0) * (1 - layout) + (to.base ?? 0) * layout) * size;
+          const slot = interpolateSlot(from, to, layout);
+          slot.y -= mount / size;
           const fraction = seasonCells[group][index] ?? 1;
           const { x, y, z, height: fill, cellY } = gridCubePose(slot, size, sign, fraction, amount);
-          const offset = Math.round(seasonalFit.offsets[group] / size) * size;
-          transform.position.set(x + offset, y, z);
+          const offset = encoding ? 0 : Math.round(seasonalFit.offsets[group] / size) * size;
+          transform.position.set(x + offset, mount + y, z);
           transform.scale.set(size, fill, size);
-          if (fraction < 1 && amount > .998) partials.push(x + offset, cellY, z, size);
+          if (fraction < 1 && amount > .998) partials.push(x + offset, mount + cellY, z, size);
           transform.updateMatrix();
           pile.setMatrixAt(count++, transform.matrix);
           if (inspection === component) trackAnchor();
@@ -279,6 +297,11 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       stockMesh.count = stockCount;
       stockMesh.instanceMatrix.needsUpdate = true;
       stockMesh.boundingSphere = null;
+      for (const face of stockMesh.material) {
+        face.color.set(face.userData.baseColor ??= '#' + face.color.getHexString());
+        if (inspection && inspection !== 'stock') face.color.multiplyScalar(.55);
+      }
+      placeSeasons(progress, seasonSigns);
     } else if (individualPose !== undefined) {
       for (let index = 0; index < Math.ceil(individualPose); index++) {
         const fraction = Math.min(1, individualPose - index);
@@ -328,7 +351,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
 
     mesh.count = seasonal ? 0 : instance;
     mesh.instanceMatrix.needsUpdate = true;
-    renderer.domElement.dataset.activeCubes = String(stockDetail ? stockCount : instance + (seasonal || seasonalPose ? seasonMeshes.reduce((total, pile) => total + pile.count, 0) : 0));
+    renderer.domElement.dataset.activeCubes = String((stockDetail ? stockCount : instance) + (seasonal || seasonalPose ? seasonMeshes.reduce((total, pile) => total + pile.count, 0) : 0));
     renderer.domElement.dataset.cameraHalfHeight = String(halfHeight);
     renderer.domElement.dataset.formationProgress = layout.toFixed(4);
     partials.finish();
@@ -362,8 +385,24 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
     frame = requestAnimationFrame(tick);
   }
 
-  function show(volumes, scale) {
-    stockDetail = undefined;
+  function show(volumes, scale, composition) {
+    stockDetail = composition?.stock;
+    if (composition) {
+      const { stock, seasons, capacity } = composition;
+      if (!stockMesh) {
+        stockMesh = new InstancedMesh(geometry, cubeFaceMaterials(stockFaces), capacity);
+        stockMesh.frustumCulled = false;
+        scene.add(stockMesh);
+        stockSlots = createPileSlots(capacity);
+        stockTower = createTowerSlots(capacity);
+      }
+      stockCount = stock.slots;
+      seasonEncoding = seasons;
+      const count = Math.max(0, ...seasons.filter(part => part.sign > 0 && part.slots)
+        .map(part => mapSlotIndex(part, part.slots - 1) + 1));
+      capMountain = supportedCapSlots(stockSlots, stock, slots, count).slice(0, count);
+      capTower = supportedCapSlots(stockTower, stock, towerSlots, count).slice(0, count);
+    }
     individualPose = undefined;
     const previousSeason = seasonalPose;
     seasonalPose = undefined;
@@ -549,22 +588,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile, 
       const rect = renderer.domElement.getBoundingClientRect();
       picker.setFromCamera(new Vector2((event.clientX - rect.left) / rect.width * 2 - 1,
         1 - (event.clientY - rect.top) / rect.height * 2), camera);
-      const hit = picker.intersectObjects(stockDetail ? [stockMesh] : seasonMeshes).find(({ object, point }) =>
+      const hit = picker.intersectObjects(stockDetail ? [stockMesh, ...seasonMeshes] : seasonMeshes).find(({ object, point }) =>
         !object.material[0].clippingPlanes || object.material[0].clippingPlanes[0].distanceToPoint(point) >= -1e-6);
-      return hit ? stockDetail ? 'stock' : hit.object === seasonMeshes[0] ? 'winter' : 'summer' : null;
-    },
-    showStock(encoding, capacity) {
-      if (!stockMesh) {
-        stockMesh = new InstancedMesh(geometry, cubeFaceMaterials(stockFaces), capacity);
-        stockMesh.frustumCulled = false;
-        scene.add(stockMesh);
-        stockSlots = createPileSlots(capacity);
-        stockTower = createTowerSlots(capacity, 35);
-      }
-      stockDetail = encoding;
-      stockCount = encoding.slots;
-      cancelAnimationFrame(frame);
-      animate(elapsed => draw(elapsed));
+      return hit ? hit.object === stockMesh ? 'stock' : hit.object === seasonMeshes[0] ? 'winter' : 'summer' : null;
     },
     setFormation(mode) {
       layoutTarget = Number(mode === 'tower');

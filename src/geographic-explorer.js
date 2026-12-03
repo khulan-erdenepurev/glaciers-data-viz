@@ -1,4 +1,4 @@
-import { netHistory, swissDrinkingWater, waterStoryPose } from './atlas-story-data.js';
+import { netHistory, swissDrinkingWater } from './atlas-story-data.js';
 import { measureCubes } from './cube-layout.js';
 import { connectInspection } from './inspection-leader.js';
 import { dualVolume, renderVolume } from './volume-format.js';
@@ -26,7 +26,17 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   let scene, timer;
   const get = selector => root.querySelector(selector);
   const stage = get('.geographic-stage');
+  const stageParent = stage.parentElement;
+  const storyStage = document.querySelector('#cube-stage');
+  const storyLegend = document.querySelector('.story-legend');
+  const storyComposition = storyStage.parentElement;
+  const storyDetails = document.querySelector('#story-comparison-details');
   const overlay = get('.geographic-labels');
+  const cityLabel = document.createElement('span');
+  cityLabel.className = 'story-city-anchor';
+  cityLabel.textContent = 'Zürich';
+  cityLabel.hidden = true;
+  overlay.append(cityLabel);
   const leaders = overlay.querySelector('svg');
   const selector = get('#map-glacier');
   const reset = get('[data-map-reset]');
@@ -68,8 +78,10 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     return [id, { label, reading, line, dot }];
   }));
 
-  function drawLabels(positions, width, height, revealed) {
+  function drawLabels(positions, width, height, revealed, waterLabel) {
     leaders.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    cityLabel.hidden = !waterLabel;
+    if (waterLabel) cityLabel.style.transform = `translate(${waterLabel.x}px, ${waterLabel.y + 12}px) translateX(-50%)`;
     const occupied = [];
     const near = positions.toSorted((a, b) => Number(b.id === state.selected) - Number(a.id === state.selected)
       || (a.depth ?? 0) - (b.depth ?? 0));
@@ -184,6 +196,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const legend = get('[data-map-legend]');
   mountSeasonLegend(legend);
   const leader = connectInspection(stage, legend);
+  const storyLeader = connectInspection(stage, legend, storyComposition);
   const renderInspection = bindComponentLegend(legend, component => {
     const id = state.selected || formations.find(item => item.stock.volume !== null)?.id || formations[0].id;
     const same = pinned?.component === component && pinned.id === id;
@@ -314,7 +327,10 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     attempted = true;
     try {
       if (!story.renderer) throw new Error('WebGL renderer unavailable');
-      scene = createGeographicExplorerScene(stage, data, drawLabels, story.renderer, anchor => leader(anchor, activeButton));
+      scene = createGeographicExplorerScene(stage, data, drawLabels, story.renderer, anchor => {
+        if (narrativeChapter === 'glacier-map') leader(anchor, activeButton);
+        else storyLeader(anchor, activeButton);
+      }, story.orbit);
       scene.setFormation(formationMode.current, true);
       scene.setMode(state.mode);
       scene.show(formations);
@@ -363,28 +379,21 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     controller.abort();
     scene?.dispose();
   });
-  const storyHeader = get('.narrative-water-header');
-  const storyReadings = get('.narrative-water-readings');
-  const waterTitle = storyHeader.querySelector('h2');
-  const waterMeta = {
-    city: ['02 / Zürich', 'A year of water in Zürich.', 'Estimate based on the 2023 daily rate and the 2025 municipal population.'],
-    switzerland: ['03 / Switzerland', 'A year of water in Switzerland.', 'Public drinking-water production in 2024. Private self-supply is excluded.'],
-    comparison: ['04 / Water and ice', 'One city vs. five glaciers.', 'Zürich’s annual water use alongside ice stocks and seasonal changes in 2024/25.'],
-  };
-  renderVolume(get('[data-story-water="zurich"] strong'), story.zurich.volumeM3);
-  renderVolume(get('[data-story-water="swiss"] strong'), swissDrinkingWater.volumeM3);
-  const swissReading = get('[data-story-water="swiss"]');
-  const cityReading = get('[data-story-water="zurich"]');
-  const waterSource = get('[data-story-water-source]');
-  cityReading.firstElementChild.textContent = `Zürich / ${story.zurich.year} annual estimate`;
-  get('[data-story-water-exact]').textContent = `${dualVolume(story.zurich.volumeM3, { exact: true })} · ${units.format(data.zurich.count)} full cubes + ${dualVolume(data.zurich.remainder, { exact: true })} in the outlined cell.`;
-  get('[data-story-city-source]').href = story.zurich.source.url;
-  waterSource.href = swissDrinkingWater.source;
-  return function updateMap(chapter, progress = 0) {
-    if (!chapter) {
-      scene?.setVisible(false);
-      return;
+  const legendHome = legend.parentElement;
+  const storyKey = document.querySelector('#cube-unit');
+  const storyRemainder = document.querySelector('#unit-remainder');
+  let labelFill;
+  function updateStoryLabels(pose) {
+    const fill = pose?.seasonal ?? 1;
+    if (fill === labelFill) return;
+    labelFill = fill;
+    for (const { id, annual } of formations) {
+      const { reading } = labels.get(id);
+      reading.textContent = annual === null ? 'Net unavailable' : `Net ${dualVolume(annual * fill, { signed: true })}`;
     }
+  }
+
+  return function updateMap(chapter, pose) {
     const active = chapter === 'glacier-map';
     const changed = narrativeChapter !== chapter;
     if (changed && narrativeChapter === 'glacier-map') {
@@ -392,32 +401,43 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       stop();
     }
     narrativeChapter = chapter;
-    root.toggleAttribute('data-narration', !active);
-    root.dataset.mapMode = active ? state.mode : 'comparison';
-    root.dataset.narrativeChapter = chapter;
-    storyHeader.hidden = storyReadings.hidden = active;
-    get('.geographic-header').hidden = !active;
-    if (changed && !active) {
-      const [index, title, lead] = waterMeta[chapter];
-      storyHeader.querySelector('.chapter-index').textContent = index;
-      waterTitle.textContent = title;
-      get('.narrative-water-lead').textContent = lead;
-      setYear(defaultMapYear);
-      scene?.focus(null);
-    } else if (changed && active) {
-      setYear(workspaceYear);
-      scene?.focus(state.selected);
+    if (!chapter) {
+      scene?.setVisible(false);
+      if (changed) {
+        stageParent.prepend(stage);
+        legendHome.append(legend);
+        storyKey.hidden = storyRemainder.hidden = false;
+        storyDetails.replaceChildren();
+      }
+      return;
+    }
+    if (changed) {
+      root.toggleAttribute('data-narration', !active);
+      root.dataset.mapMode = active ? state.mode : 'comparison';
+      const host = active ? stageParent : storyStage;
+      if (stage.parentElement !== host) host.prepend(stage);
+      const comparison = chapter === 'comparison';
+      (comparison ? storyLegend : legendHome).append(legend);
+      storyKey.hidden = storyRemainder.hidden = comparison;
+      pinned = hovered = null;
+      labelFill = undefined;
+      if (!active) {
+        setYear(defaultMapYear);
+        scene?.focus(null);
+      } else {
+        setYear(workspaceYear);
+        scene?.focus(state.selected);
+      }
+      if (comparison) {
+        const table = get('table').cloneNode(true);
+        storyDetails.replaceChildren(table);
+      } else storyDetails.replaceChildren();
     }
     start();
-    const pose = active ? null : waterStoryPose(chapter, progress);
-    if (pose) {
-      root.style.setProperty('--story-handoff', pose.stage === 'explore' ? pose.reveal : 0);
-      cityReading.style.opacity = pose.city;
-      swissReading.hidden = chapter === 'comparison';
-      swissReading.style.opacity = pose.swiss;
-      waterSource.hidden = chapter !== 'switzerland';
-    }
+    if (!scene) document.querySelector('#cube-render-status').textContent = '3D rendering is unavailable. Read the values in Data & method.';
     scene?.setVisible(true);
-    scene?.enter(pose, active);
+    if (changed) scene?.resize();
+    if (pose) updateStoryLabels(pose);
+    scene?.enter(active ? null : pose, active);
   };
 }

@@ -1,5 +1,6 @@
 import { connectInspection } from './inspection-leader.js';
 import { encodeIceStock } from './ice-stock.js';
+import { mapSeasons } from './geographic-explorer-data.js';
 import { dualVolume, renderVolume } from './volume-format.js';
 import { scaleLinear, select, pointer } from 'd3';
 import { bindComponentLegend, mountSeasonLegend } from './season-legend.js';
@@ -24,7 +25,7 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
   let records;
   let record;
   let selectedYear = 2025;
-  let component, hover, stockView = false;
+  let component, hover;
   const stockCapacity = Math.max(1, ...observations.map(row => encodeIceStock(row).slots));
   const legend = get('seasonal-legend');
   const stage = get('cube-stage');
@@ -33,10 +34,9 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
   mountSeasonLegend(legend);
   const renderInspection = bindComponentLegend(legend, choice => {
     const next = choice === component ? null : choice;
-    stockView = next === 'stock';
     component = next;
     hover = null;
-    showYear(record);
+    if (record) inspect();
   }, signal);
 
   function inspect() {
@@ -112,11 +112,9 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
       name + (cubes ? `: ${cubes.count} whole cubes, ${dualVolume(cubes.remainder, { exact: true })} shown as a partial cube.` : ': volume unavailable.')).join(' ');
     timeline.selectAll('rect').classed('is-selected', r => r.year === selectedYear);
     timeline.select('.selected-year').attr('x1', x(selectedYear)).attr('x2', x(selectedYear));
-    scene?.show([winter.volume, summer.volume], seasonalScale);
-    if (stockView) scene?.showStock(encodeIceStock(next), stockCapacity);
-    const zero = get('season-axis');
-    zero.hidden = stockView;
-    legend.closest(".story-stage").toggleAttribute("data-stock-detail", stockView);
+    scene?.show([winter.volume, summer.volume], seasonalScale,
+      { stock: encodeIceStock(next), seasons: mapSeasons(next), capacity: stockCapacity });
+    get('season-axis').hidden = false;
     inspect();
     updateContext();
   }
@@ -191,7 +189,6 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
     },
     enter(glacierId, year) {
       component = hover = null;
-      stockView = false;
       if (year !== undefined) selectedYear = year;
       glacier.value = glacierId;
       loadHistory();

@@ -38,8 +38,8 @@ summary {cursor:pointer}
 .story-notes {border-top:1px solid var(--rule);padding-top:9px}
 .unit-key {display:flex;align-items:center;gap:9px}
 .unit-key .unit-cube {width:20px;height:22px;display:inline-block}
-.story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {grid-column:1;text-align:left}
-.story:is([data-chapter=individual],[data-chapter=apartment]) .reading-controls {justify-content:start}
+.story[data-narrative] .story-reading:not(.loss-reading) {grid-column:1;text-align:left}
+.story[data-narrative] .reading-controls {justify-content:start}
 #story-controls .primary-figure {font-weight:400}
 .workspace-links {display:inline-flex;gap:8px;margin-left:18px}
 :is(.formation-toggle,.geographic-modes,.map-time) {border-radius:2px}
@@ -53,10 +53,10 @@ a:hover,summary:hover {color:var(--accent)}
 button:hover:not(:disabled),select:hover {border-color:var(--accent)}
 :focus-visible {outline:2px solid var(--accent);outline-offset:3px}
 @media(min-width:800px) {
- .story:is([data-chapter=individual],[data-chapter=apartment]) .story-stage>.chapter-header {position:absolute;top:14%;max-width:37%;z-index:3;pointer-events:none}
- .story:is([data-chapter=individual],[data-chapter=apartment]) .chapter-header h2 {font-size:clamp(44px,5.1vw,90px)}
- .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {position:fixed;left:var(--gutter);top:calc(var(--bar) + 14% + var(--header-height,200px) + 24px);max-width:34%;text-align:left}
- .story:is([data-chapter=individual],[data-chapter=apartment]) .story-notes {align-self:end;grid-row:2}
+ .story[data-narrative] .story-stage>.chapter-header {position:absolute;top:14%;max-width:37%;z-index:3;pointer-events:none}
+ .story[data-narrative] .chapter-header h2 {font-size:clamp(44px,5.1vw,90px)}
+ .story[data-narrative] .story-reading:not(.loss-reading) {position:fixed;left:var(--gutter);top:calc(var(--bar) + 14% + var(--header-height,200px) + 24px);max-width:34%;text-align:left}
+ .story[data-narrative] .story-notes {align-self:end;grid-row:2}
 }
 @media(max-width:760px) {
  :root {--bar:49px;--gutter:18px;--scene-top:134px;--scene-bottom:200px}
@@ -85,10 +85,10 @@ button:hover:not(:disabled),select:hover {border-color:var(--accent)}
 .relief-stage canvas {max-width:none}
 
 @media (max-width:760px) {
- .story:is([data-chapter=individual],[data-chapter=apartment]) #story-controls.story-inspector {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:end;height:auto}
- .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading:not(.loss-reading) {grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding-bottom:6px}
- .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading .reading-controls {grid-column:2;grid-row:1 / 4}
- .story:is([data-chapter=individual],[data-chapter=apartment]) .story-reading>p {grid-column:1}
+ .story[data-narrative] #story-controls.story-inspector {grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:end;height:auto}
+ .story[data-narrative] .story-reading:not(.loss-reading) {grid-column:1 / -1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding-bottom:6px}
+ .story[data-narrative] .story-reading .reading-controls {grid-column:2;grid-row:1 / 4}
+ .story[data-narrative] .story-reading>p {grid-column:1}
 }
 body:is([data-view=arena],[data-view=explorer]) .skip-story {display:none}
 

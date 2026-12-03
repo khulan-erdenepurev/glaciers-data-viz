@@ -7,7 +7,7 @@
 }
 .story #cube-stage {margin-left:0}
 .story:not([data-chapter="explorer"]) #cube-stage {width:100%;margin-left:0}
-.story:is([data-chapter="individual"],[data-chapter="apartment"]) #cube-stage {
+.story[data-narrative] #cube-stage {
   width:63%;
   margin-left:37%;
 }
@@ -132,7 +132,7 @@ body:has(button[data-formation="tower"][aria-pressed="true"]) .tower-note {displ
 }
 @media (max-width:799px) {
   .story:not([data-chapter="explorer"]) .story-composition {inset-block:125px 275px}
-  .story:is([data-chapter="individual"],[data-chapter="apartment"]) #cube-stage {width:100%;margin-left:0}
+  .story[data-narrative] #cube-stage {width:100%;margin-left:0}
   .story:not([data-chapter="explorer"]) #view-controls {bottom:273px}
   #story-controls.story-inspector:not([hidden]) {height:218px;bottom:31px}
   #story-controls .story-reading .primary-figure {font-size:clamp(1rem,5vw,2rem)}

@@ -1,6 +1,8 @@
 import { revealBetween } from './narrative-handoff.js';
 import { waterEquivalentVolume } from './data.js';
 
+const lerp = (from, to, progress) => from * (1 - progress) + to * progress;
+
 export const swissDrinkingWater = Object.freeze({
   volumeM3: 916_000_000,
   year: 2024,
@@ -8,18 +10,23 @@ export const swissDrinkingWater = Object.freeze({
   source: 'https://dam-api.bfs.admin.ch/hub/api/dam/assets/36768514/master#page=2',
 });
 
-// A single scroll position carries the Zürich instances through all three views.
-export function waterStoryPose(chapter, progress) {
-  if (chapter === 'city') {
-    const t = revealBetween(progress, 0, 1);
-    return { city: 1, swiss: t, glaciers: 0, reveal: t, stage: 'national' };
+export function waterStoryPose(chapter, { accumulation, handoff }, resident, zurich) {
+  const fill = revealBetween(accumulation, 0, 1);
+  if (chapter === 'individual') {
+    const reading = resident * fill;
+    return { reading, water: reading };
   }
-  if (chapter === 'switzerland') {
-    const enter = revealBetween(progress, .18, .95);
-    return { city: 1, swiss: 1 - revealBetween(progress, 0, .45), glaciers: enter, reveal: enter, stage: 'compare' };
+  if (chapter === 'city' || chapter === 'switzerland') {
+    const city = chapter === 'city';
+    const start = city ? resident : zurich;
+    const end = city ? zurich : swissDrinkingWater.volumeM3;
+    const reading = lerp(start, end, fill);
+    return { reading, water: reading, fit: fill, frame: city ? 'city' : 'switzerland', stock: 0, seasonal: 0, exit: 0 };
   }
-  return { city: 1 - revealBetween(progress, 0, .92), swiss: 0, glaciers: 1,
-    reveal: revealBetween(progress, 0, 1), stage: 'explore' };
+  const seasonal = revealBetween(fill, .48, 1);
+  const exit = revealBetween(handoff, 0, 1);
+  return { reading: null, water: lerp(swissDrinkingWater.volumeM3, zurich, fill) * (1 - exit),
+    fit: fill, frame: 'comparison', stock: revealBetween(fill, 0, .48), seasonal, exit };
 }
 
 export function netHistory(records, selected, first, last) {

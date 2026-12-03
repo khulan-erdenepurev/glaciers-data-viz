@@ -5,12 +5,12 @@ const clamp = value => Math.min(1, Math.max(0, value));
 export function chapterProgress(tops, height) {
   const index = Math.max(0, tops.findLastIndex(top => top <= 0.5));
   const untilNext = tops[index + 1] ?? Infinity;
-  // Individual: 0.65 viewport of accumulation, 0.85 of reading, then transition.
-  const accumulation = index === 0 ? clamp(-tops[0] / (height * .65)) : 1;
-  const transitionDistance = height * (index === 0 ? .7 : .6);
+  // Each pinned chapter reserves separate scroll distances for fill, reading and exit.
+  const accumulation = index < 4 ? clamp(-tops[index] / (height * [0.65, 0.91, 0.91, 1.15][index])) : 1;
+  const transitionDistance = height * .7;
   const fraction = index < 3 ? clamp(1 - untilNext / transitionDistance) : 0;
   // The comparison rests before the final viewport-length passage into the map.
-  const handoff = clamp(1 - tops[4] / (height * .85));
+  const handoff = clamp(1 - tops[4] / (height * 1.05));
   return { index, fraction, accumulation, map: handoff ** 2 * (3 - 2 * handoff), handoff };
 }
 
@@ -56,32 +56,29 @@ export function mountAtlasNavigation(story, updateMap) {
     const chapter = workspace ?? (intro ? openingStops[Math.min(3,Math.floor(openingProgress+.24))] : ids[Math.min(3, index)]);
     const map = chapter === 'glacier-map';
     const arena = chapter === 'arena';
-    const sharedStage = map || ['city', 'switzerland', 'comparison'].includes(chapter);
-    const storyOwnsScene = !sharedStage && !arena && !intro;
-    layers[0].style.visibility = storyOwnsScene ? 'visible' : 'hidden';
-    layers[0].inert = !storyOwnsScene;
+    const narrative = ids.slice(0, 4).includes(chapter);
+    const showStory = narrative || chapter === 'explorer';
+    layers[0].style.visibility = showStory ? 'visible' : 'hidden';
+    layers[0].inert = !showStory;
     document.body.dataset.view = chapter;
     const sequence = [...openingStops,...ids];
     continuation.href = '#' + (sequence[sequence.indexOf(chapter)+1] || 'glacier-map');
-    layers[1].style.visibility = sharedStage ? 'visible' : 'hidden';
-    layers[1].inert = !sharedStage;
+    layers[1].style.visibility = map ? 'visible' : 'hidden';
+    layers[1].inert = !map;
     layers[2].style.visibility = arena ? 'visible' : 'hidden';
     layers[2].inert = !arena;
 
+    const progress = reduced.matches ? { accumulation: 1, fraction: 0, handoff: 0 } : { accumulation, fraction, handoff };
     if (intro) {
       story.setVisible(false);
       updateMap(null);
       prologue(openingProgress);
-    } else if (storyOwnsScene) {
-      prologue(null);
-      updateMap(null);
-      story.setVisible(true);
-      story.syncScroll(chapter === 'explorer' ? 4 : 0,
-        reduced.matches || chapter === 'explorer' ? 0 : fraction, reduced.matches ? 1 : accumulation);
     } else {
       prologue(null);
-      story.setVisible(false);
-      updateMap(sharedStage ? chapter : null, reduced.matches ? 0 : chapter === 'comparison' ? handoff : fraction);
+      if (chapter === 'individual' || chapter === 'explorer') updateMap(null);
+      story.setVisible(chapter === 'explorer' || chapter === 'individual');
+      const pose = showStory ? story.syncScroll(chapter, progress) : null;
+      if (chapter !== 'individual' && chapter !== 'explorer') updateMap(narrative || map ? chapter : null, pose);
     }
 
     if (chapter !== active) {
@@ -91,7 +88,7 @@ export function mountAtlasNavigation(story, updateMap) {
         else link.removeAttribute('aria-current');
       });
       centerCurrentLink();
-      if (storyOwnsScene) layers[0].scrollTop = 0;
+      if (showStory) layers[0].scrollTop = 0;
       document.dispatchEvent(new CustomEvent('atlaschapter', { detail: chapter }));
     }
     if (destination === chapter && chapter === 'glacier-map') {
@@ -123,7 +120,8 @@ export function mountAtlasNavigation(story, updateMap) {
     } else {
       setWorkspace(undefined);
       window.scrollTo({
-        top: scrollY + stops[index].getBoundingClientRect().top,
+        top: scrollY + stops[index].getBoundingClientRect().top +
+          (id === 'comparison' && (departing || !smooth) ? innerHeight * 1.2 : 0),
         behavior: smooth && !departing && !reduced.matches ? 'smooth' : 'instant',
       });
     }
@@ -138,7 +136,7 @@ export function mountAtlasNavigation(story, updateMap) {
     go(link.hash.slice(1), !link.matches('.skip-story'));
     if (link.matches('[data-atlas-link]')) {
       requestAnimationFrame(() => {
-        const heading = document.querySelector(link.hash === '#glacier-map' ? '#geographic-title' : ['#city','#switzerland','#comparison'].includes(link.hash) ? '.narrative-water-header h2' : '#chapter-title');
+        const heading = document.querySelector(link.hash === '#glacier-map' ? '#geographic-title' : '#chapter-title');
         if (heading && !heading.closest('[inert]')) heading.focus({ preventScroll: true });
       });
     }

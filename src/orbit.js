@@ -29,7 +29,7 @@ export function createOrbit() {
   };
 }
 
-export function bindOrbit(surface, orbit, reset, signal) {
+export function bindOrbit(surface, orbit, reset, signal, enabled = () => true) {
   let gesture;
   let suppressClick = false;
   function end(event) {
@@ -43,12 +43,12 @@ export function bindOrbit(surface, orbit, reset, signal) {
   surface.tabIndex = 0;
   surface.setAttribute('aria-label', '3D view. Drag sideways or use the left and right arrow keys to rotate.');
   surface.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || event.target.closest('button, a, select, input')) return;
+    if (!enabled() || !event.isPrimary || event.button !== 0 || event.target.closest('button, a, select, input')) return;
     suppressClick = false;
     gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, angle: orbit.angle, dragging: false };
   }, { signal });
   surface.addEventListener('pointermove', event => {
-    if (gesture?.id !== event.pointerId) return;
+    if (!enabled() || gesture?.id !== event.pointerId) return;
     const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
     if (!gesture.dragging) {
       if (Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx)) { end(event); return; }
@@ -69,7 +69,7 @@ export function bindOrbit(surface, orbit, reset, signal) {
     event.stopPropagation();
   }, { capture: true, signal });
   surface.addEventListener('keydown', event => {
-    if (event.target !== surface || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    if (!enabled() || event.target !== surface || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     orbit.set(orbit.angle + (event.key === 'ArrowLeft' ? -4 : 4));
   }, { signal });

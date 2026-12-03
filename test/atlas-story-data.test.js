@@ -4,20 +4,29 @@ import { netHistory, swissDrinkingWater, waterStoryPose } from '../src/atlas-sto
 import { measureCubes } from '../src/cube-layout.js';
 import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
 
-test('Zürich stays present through both comparisons on the common unit', () => {
-  for (const chapter of ['city', 'switzerland']) {
-    for (const fraction of [0, .25, .5, .75, 1]) {
-      assert.equal(waterStoryPose(chapter, fraction).city, 1);
+test('the story model supplies the same exact water volume to the readout and cube fill', () => {
+  const resident = 95.63, zurich = 42_166_614.05;
+  const pose = (chapter, accumulation, handoff = 0) =>
+    waterStoryPose(chapter, { accumulation, fraction: 0, handoff }, resident, zurich);
+  for (const [chapter, from, to] of [['city', resident, zurich], ['switzerland', zurich, swissDrinkingWater.volumeM3]]) {
+    assert.equal(pose(chapter, 0).water, from);
+    assert.equal(pose(chapter, 1).water, to);
+    for (const fraction of [.2, .5, .8]) {
+      const frame = pose(chapter, fraction);
+      assert.ok(frame.water > from && frame.water < to);
+      assert.equal(frame.reading, frame.water);
+      const cubes = measureCubes(frame.water, waterEquivalentCubeUnit, Infinity);
+      assert.ok(Math.abs((cubes.count + cubes.fraction) * waterEquivalentCubeUnit - frame.reading) < 1e-6);
     }
   }
-  const { city, swiss, glaciers } = waterStoryPose('city', 1);
-  assert.deepEqual({ city, swiss, glaciers }, { city: 1, swiss: 1, glaciers: 0 });
-  assert.deepEqual(waterStoryPose('switzerland', 0), { city, swiss, glaciers, reveal: 0, stage: 'compare' });
-  assert.equal(waterStoryPose('switzerland', 1).glaciers, waterStoryPose('comparison', 0).glaciers);
-  assert.equal(waterStoryPose('comparison', 1).city, 0);
-  assert.equal(waterStoryPose('comparison', 1).glaciers, 1);
-  assert.equal(measureCubes(42_166_614.05, waterEquivalentCubeUnit).slots, 85);
-  assert.equal(measureCubes(95.63, waterEquivalentCubeUnit).fraction, 95.63 / 500_000);
+  assert.equal(pose('comparison', 0).water, pose('switzerland', 1).water);
+  assert.equal(pose('comparison', 1).water, zurich);
+  assert.equal(pose('comparison', .4).seasonal, 0);
+  assert.equal(pose('comparison', 1, 1).water, 0);
+  assert.equal(pose('comparison', 1, 1).stock, 1);
+  assert.equal(pose('comparison', 1, 1).seasonal, 1);
+  assert.equal(measureCubes(zurich, waterEquivalentCubeUnit).slots, 85);
+  assert.equal(measureCubes(resident, waterEquivalentCubeUnit).fraction, resident / 500_000);
 });
 
 test('the national figure retains its distinct historical year and public-supply boundary', () => {

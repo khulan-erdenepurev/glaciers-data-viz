@@ -37,6 +37,11 @@ test('both layouts encode the same signed seasonal volume in every glacier-year 
   const mountain = createPileSlots();
   const tower = createTowerSlots(mountain.length);
   assert.deepEqual(createTowerSlots(tower.length), tower);
+  const base = tower.filter(slot => slot.y === 0);
+  assert.equal(base.length, 100);
+  assert.equal(new Set(base.map(slot => slot.x)).size, 10);
+  assert.equal(new Set(base.map(slot => slot.z)).size, 10);
+  assert.ok(base.every(slot => Number.isInteger(slot.x) && Number.isInteger(slot.z)));
   for (const [index, slot] of tower.entries()) {
     assert.equal(slot.y, Math.floor(index / towerSide ** 2));
     if (slot.y) {

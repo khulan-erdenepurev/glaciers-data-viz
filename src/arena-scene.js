@@ -1,6 +1,7 @@
 import { addCubeGrid, addPartialOutlines } from './grid-render.js';
 import { gridCubePose, gridMultiple } from './cube-grid.js';
-import { waterCubeEdge as edge } from './measurement-scale.js';
+import { supportedCapSlots } from './glacier-formation.js';
+import { towerSide, waterCubeEdge as edge } from './measurement-scale.js';
 import { BoxGeometry, InstancedMesh, Object3D, OrthographicCamera, Plane, Scene, Vector3, WebGLRenderer } from 'three';
 import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, retargetPile, pileIsSettled } from './cube-layout.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -17,8 +18,8 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
 
   const scene = new Scene();
   addSeasonLights(scene);
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 300 * edge);
-  const grid = addCubeGrid(scene, 121);
+  const cameraDistance = Math.max(200, Math.ceil(stockCapacity / towerSide ** 2) + 20) * edge;
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, cameraDistance * 3);
   const stockGrid = addCubeGrid(scene, 449, 41);
   const partials = addPartialOutlines(scene);
   const geometry = new BoxGeometry();
@@ -28,10 +29,9 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
   const towerSlots = createTowerSlots(capacity);
   const mountainBounds = framingEnvelope(layoutSlots, capacity, edge);
   const towerBounds = framingEnvelope(towerSlots, capacity, edge);
-  let stockMode = false;
   let stockMesh, stockMountain, stockTower, stockMountainBounds, stockTowerBounds;
   let layout = 0, layoutTarget = 0;
-  camera.position.copy(viewDirection).multiplyScalar(200 * edge);
+  camera.position.copy(viewDirection).multiplyScalar(cameraDistance);
   const controls = new OrbitControls(camera,renderer.domElement);
   controls.enabled = false;
   controls.enablePan = false;
@@ -83,10 +83,10 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
   function draw(elapsed) {
     if (!hostWidth || !hostHeight) return false;
     layout = advanceLayout(layout, layoutTarget, elapsed, reducedMotion.matches);
-    const mountain = stockMode ? stockMountainBounds : mountainBounds;
-    const tower = stockMode ? stockTowerBounds : towerBounds;
+    const mountain = stockMountainBounds ?? mountainBounds;
+    const tower = stockTowerBounds ?? towerBounds;
     const width = mountain.radius + (tower.radius - mountain.radius) * layout;
-    const top = mountain.top + (tower.top - mountain.top) * layout;
+    const top = mountain.top + mountainBounds.top + (tower.top + towerBounds.top - mountain.top - mountainBounds.top) * layout;
     const height = top * viewUp.y + 2 * width * Math.hypot(viewUp.x, viewUp.z);
     const aspect = hostWidth / hostHeight;
     const duel = columns === 2;
@@ -95,8 +95,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
     const mix = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 95);
     halfHeight = halfHeight === undefined ? targetHeight : halfHeight + (targetHeight - halfHeight) * mix;
     const columnStep = Math.ceil(width * 2 / edge + 2) * edge;
-    grid.place(edge, layout, stockMode ? 0 : 1);
-    stockGrid.place(edge, layout, stockMode ? 1 : 0);
+    stockGrid.place(edge, layout, .65);
     partials.reset();
     camera.updateMatrixWorld();
     const vertical = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
@@ -104,7 +103,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
     const projectedHeight = columnExtent * Math.abs(vertical.dot(viewRight)) +
       width * Math.hypot(vertical.x, vertical.z) + (top + edge) * Math.abs(vertical.y);
     const fit = Math.max(halfHeight, (columnExtent + width) * 1.10 / aspect, projectedHeight * 1.15);
-    const centerHeight = stockMode ? top * .45 : 0;
+    const centerHeight = top * .26;
     controls.target.y = centerHeight;
     camera.lookAt(controls.target);
     camera.left = -fit * aspect;
@@ -132,19 +131,24 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
       }
       moving ||= !pileIsSettled(pile.progress, pile.target) || Math.abs(pile.position - pile.destination) > 0.0001;
       const side = Number(pile.sign < 0);
-      const mesh = stockMode ? stockMesh : meshes[pile.season][side];
+      const isStock = pile.season === 2;
+      const mesh = isStock ? stockMesh : meshes[pile.season][side];
       const offset = gridMultiple((pile.position - .5) * columns * columnStep, edge);
       pile.progress.forEach((amount, index) => {
         if (amount <= 0) return;
         const slotIndex = pile.cells[index].slotIndex;
-        const slot = interpolateSlot((stockMode ? stockMountain : layoutSlots)[slotIndex], (stockMode ? stockTower : towerSlots)[slotIndex], layout);
+        const from = pile.mountain[slotIndex], to = pile.tower[slotIndex];
+        if (!from || !to) return;
+        const slot = interpolateSlot(from, to, layout);
+        const base = ((from.base ?? 0) * (1 - layout) + (to.base ?? 0) * layout) * edge;
+        slot.y -= base / edge;
         const { fraction } = pile.cells[index];
         const { x, y, z, height: fill, cellY } = gridCubePose(slot, edge, pile.sign, fraction, amount);
-        transform.position.set(x + offset, y, z);
+        transform.position.set(x + offset, base + y, z);
         transform.scale.set(edge, fill, edge);
-        if (fraction < 1 && amount > .998) partials.push(x + offset, cellY, z, edge);
+        if (fraction < 1 && amount > .998) partials.push(x + offset, base + cellY, z, edge);
         transform.updateMatrix();
-        mesh.setMatrixAt(stockMode ? stockIndex++ : counts[pile.season][side]++, transform.matrix);
+        mesh.setMatrixAt(isStock ? stockIndex++ : counts[pile.season][side]++, transform.matrix);
       });
     }
     meshes.forEach((pair, season) => pair.forEach((mesh, side) => {
@@ -155,7 +159,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
       stockMesh.count = stockIndex;
       stockMesh.instanceMatrix.needsUpdate = true;
     }
-    renderer.domElement.dataset.activeCubes = stockMode ? stockIndex : counts.flat().reduce((sum, count) => sum + count, 0);
+    renderer.domElement.dataset.activeCubes = stockIndex + counts.flat().reduce((sum, count) => sum + count, 0);
     renderer.domElement.dataset.formationProgress = layout.toFixed(4);
     renderer.domElement.dataset.view = [camera.position.x,camera.position.y,camera.position.z,camera.zoom].map(v=>v.toFixed(3)).join(',');
     partials.finish();
@@ -184,20 +188,17 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
   });
   observer.observe(host);
 
-  function show(items, showStock = false) {
-    if (showStock && !stockMesh) {
+  function show(items) {
+    if (!stockMesh) {
       stockMountain = createPileSlots(stockCapacity);
-      stockTower = createTowerSlots(stockCapacity, 35);
+      stockTower = createTowerSlots(stockCapacity);
       stockMountainBounds = framingEnvelope(stockMountain, stockCapacity, edge);
       stockTowerBounds = framingEnvelope(stockTower, stockCapacity, edge);
       stockMesh = new InstancedMesh(geometry, cubeFaceMaterials(stockFaces), stockCapacity * columnCount);
       stockMesh.count = 0;
       stockMesh.frustumCulled = false;
       scene.add(stockMesh);
-      camera.far = 700 * edge;
     }
-    if (stockMode !== showStock) piles.clear();
-    stockMode = showStock;
     columns = items.length;
     for (const {label} of markers.values()) label.remove();
     markers.clear();
@@ -210,20 +211,26 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
       label.dataset.number = column + 1;
       host.append(label);
       markers.set(id,{position,label});
-      const sameSide = !stockMode && winter.sign && winter.sign === summer.sign;
-      (stockMode ? [stock] : [winter, summer]).forEach(({ count, slots, fraction, sign }, season) => {
+      const sameSide = winter.sign && winter.sign === summer.sign;
+      const capCount = sameSide && winter.sign > 0 ? winter.slots + summer.slots :
+        Math.max(winter.sign > 0 ? winter.slots : 0, summer.sign > 0 ? summer.slots : 0);
+      const capMountain = supportedCapSlots(stockMountain, stock, layoutSlots, capCount);
+      const capTower = supportedCapSlots(stockTower, stock, towerSlots, capCount);
+      [winter, summer, stock].forEach(({ count, slots, fraction, sign }, season) => {
         if (!slots) return;
         const key = `${id}/${season}/${sign}`;
         const pile = piles.get(key) ?? { season, sign, progress: [], cells: [], position };
         for (let index = 0; index < slots; index++) {
           const offset = sameSide && season === 1 ? winter.count : 0;
-          const remainderIndex = winter.count + summer.count + (season ? Number(winter.fraction > 0) : 0);
+          const remainderIndex = winter.count + summer.count + (season === 1 ? Number(winter.fraction > 0) : 0);
           pile.cells[index] = {
             fraction: index < count ? 1 : fraction,
-            slotIndex: sameSide && index === count ? remainderIndex : offset + index,
+            slotIndex: season < 2 && sameSide && index === count ? remainderIndex : offset + index,
           };
         }
-        Object.assign(pile, { target: slots, destination: position });
+        const mountain = season === 2 ? stockMountain : sign > 0 ? capMountain : layoutSlots;
+        const tower = season === 2 ? stockTower : sign > 0 ? capTower : towerSlots;
+        Object.assign(pile, { target: slots, destination: position, mountain, tower });
         piles.set(key, pile);
       });
     });
@@ -236,7 +243,6 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
     for (const {label} of markers.values()) label.remove();
     observer.disconnect();
     cancelAnimationFrame(frame);
-    grid.dispose();
     stockGrid.dispose();
     stockMesh?.material.forEach(face => face.dispose());
     stockMesh?.dispose();
