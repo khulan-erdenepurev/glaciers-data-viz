@@ -7,7 +7,7 @@ import { createPileSlots, createTowerSlots } from '../src/cube-layout.js';
 import { supportedCapSlots } from '../src/glacier-formation.js';
 import {
   createGeographicExplorerData, defaultMapYear, lv95ToScene, mapCubePose, mapCubeSize,
-  mapSeasons, mapSlotIndex, mapVolumePerCube,
+  mapSeasons, mapSlotIndex, mapVolumePerCube, zurichReference,
 } from '../src/geographic-explorer-data.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -105,4 +105,15 @@ test('signed formations and fractional bases grow from world zero in either dire
   assert.deepEqual(unexpected.map(({ sign }) => sign), [-1, -1]);
   const occupied = unexpected.flatMap(formation => Array.from({ length: formation.slots }, (_, i) => mapSlotIndex(formation, i)));
   assert.equal(new Set(occupied).size, occupied.length);
+});
+
+test('the Zürich map reference uses LV95 and is separate from historical glacier formations', () => {
+  assert.deepEqual(zurichReference.point, [2_682_932, 1_245_751]);
+  const { x, z } = lv95ToScene(zurichReference.point);
+  assert.deepEqual([x, z], [2.2932, -6.0751]);
+  assert.ok(map.polygons.some(([exterior, ...holes]) =>
+    polygonContains(exterior.map(point => [point.x, point.z]), [x, z]) &&
+    holes.every(hole => !polygonContains(hole.map(point => [point.x, point.z]), [x, z]))));
+  assert.equal(map.formationsFor(2025).length, 5);
+  assert.equal(mapVolumePerCube, 500_000);
 });

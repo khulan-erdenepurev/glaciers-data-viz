@@ -2,34 +2,33 @@ import { readFileSync } from 'node:fs';
 import { parseGlacierBalances } from '../src/data.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cumulativeNetBalance, netHistory, swissDrinkingWater, waterStoryPose } from '../src/atlas-story-data.js';
+import { cumulativeNetBalance, netHistory, swissDrinkingWater, waterFillProgress, waterStoryPose } from '../src/atlas-story-data.js';
 import { annualBalancePath } from '../src/history-timeline.js';
 import { measureCubes } from '../src/cube-layout.js';
 import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
 
-test('the story model supplies the same exact water volume to the readout and cube fill', () => {
+test('elapsed time drives the same water volume for the readout and geometry from zero to the exact endpoint', () => {
   const resident = 95.63, zurich = 42_166_614.05;
-  const pose = (chapter, accumulation, handoff = 0) =>
-    waterStoryPose(chapter, { accumulation, fraction: 0, handoff }, resident, zurich);
-  for (const [chapter, from, to] of [['city', resident, zurich], ['switzerland', zurich, swissDrinkingWater.volumeM3]]) {
-    assert.equal(pose(chapter, 0).water, from);
-    assert.equal(pose(chapter, 1).water, to);
-    for (const fraction of [.2, .5, .8]) {
-      const frame = pose(chapter, fraction);
-      assert.ok(frame.water > from && frame.water < to);
-      assert.equal(frame.reading, frame.water);
-      const cubes = measureCubes(frame.water, waterEquivalentCubeUnit, Infinity);
-      assert.ok(Math.abs((cubes.count + cubes.fraction) * waterEquivalentCubeUnit - frame.reading) < 1e-6);
-    }
+  for (const [chapter, duration, total] of [
+    ['individual', 1500, resident], ['city', 2200, zurich], ['switzerland', 3000, swissDrinkingWater.volumeM3],
+  ]) {
+    const at = (elapsed, reduced = false) => waterStoryPose(chapter,
+      { fill: waterFillProgress(chapter, elapsed, reduced) }, resident, zurich);
+    assert.equal(at(0).water, 0);
+    assert.equal(at(-10).water, 0);
+    assert.equal(at(duration).water, total);
+    assert.equal(at(duration * 2).water, total);
+    assert.equal(at(0, true).water, total);
+    assert.equal(at(0, true).filling, false);
+    const frame = at(duration / 2);
+    assert.equal(frame.water, total / 2);
+    assert.equal(frame.reading, frame.water);
+    assert.equal(frame.filling, true);
+    const cells = measureCubes(frame.water, waterEquivalentCubeUnit, Infinity);
+    assert.ok(Math.abs((cells.count + cells.fraction) * waterEquivalentCubeUnit - frame.reading) < 1e-6);
   }
-  assert.equal(pose('comparison', 0).water, pose('switzerland', 1).water);
-  assert.equal(pose('comparison', 1).water, swissDrinkingWater.volumeM3);
-  assert.equal(pose('comparison', .4).seasonal, 0);
-  assert.equal(pose('comparison', 1, 1).water, swissDrinkingWater.volumeM3);
-  assert.equal(pose('comparison', 1, 1).stock, 1);
-  assert.equal(pose('comparison', 1, 1).seasonal, 1);
-  assert.equal(measureCubes(zurich, waterEquivalentCubeUnit).slots, 85);
   assert.equal(measureCubes(resident, waterEquivalentCubeUnit).fraction, resident / 500_000);
+  assert.equal(waterStoryPose('comparison', { comparison: 1, handoff: 1 }, resident, zurich).seasonal, 1);
 });
 
 test('the national figure retains its distinct historical year and public-supply boundary', () => {

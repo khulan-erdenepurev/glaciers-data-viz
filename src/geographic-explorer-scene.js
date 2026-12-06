@@ -6,7 +6,7 @@ import {
   Color, Raycaster, Matrix4, BoxGeometry, BufferGeometry, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
   Object3D, OrthographicCamera, Path, Plane, Quaternion, Scene, Shape, ShapeGeometry, Vector3,
 } from 'three';
-import { chapterFrame, framingEnvelope, viewDirection } from './camera-framing.js';
+import { framingEnvelope, residentCameraDistance, residentCameraHalfHeight, storyWaterRegion, viewDirection } from './camera-framing.js';
 import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, measureCubes, pileIsSettled, retargetPile } from './cube-layout.js';
 import { defaultExplorerArrangement, mapCubePose, mapCubeSize, mapSlotIndex, mapVolumePerCube } from './geographic-explorer-data.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -14,7 +14,7 @@ import { cubeFaceMaterials, createSeasonMaterials, stockFaces, waterFaces } from
 
 const mapView = new Vector3(0.5, 7, 10).normalize();
 const rowView = new Vector3(.08, 1.25, 10).normalize();
-const cameraDistance = 360;
+const cameraDistance = residentCameraDistance;
 
 const origin = new Vector3();
 const revealGlaciers = progress => Math.min(1, progress * 2);
@@ -65,10 +65,10 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     ({ x: x * mapFactor, y: 0, z: z * mapFactor }))));
   const boundary = addBoundary(scene, polygons);
   const seasonalHalfWidth = 16;
-  const residentGrid = addCubeGrid(scene, 11, 9);
-  const cityGrid = addCubeGrid(scene, 17, 13);
-  const countryGrid = addCubeGrid(scene, 53, 43);
-  const stockGrid = addCubeGrid(scene, 449, 79);
+  const residentGrid = addCubeGrid(scene, 21, 19, true);
+  const cityGrid = addCubeGrid(scene, 35, 31, true);
+  const countryGrid = addCubeGrid(scene, 83, 73, true);
+  const stockGrid = addCubeGrid(scene, 449, 79, true);
   const mapGrids = Array.from({ length: data.glacierCount }, () => addCubeGrid(scene, 67, 67));
   const outlines = addPartialOutlines(scene);
   // The orbit keeps a fixed distance and zooms through the projection.
@@ -135,14 +135,19 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const renderMeshes = [...seasonalMeshes, stockMesh];
   for (const [index, mesh] of seasonalMeshes.entries()) mesh.userData.component = index < 2 ? 'winter' : 'summer';
   stockMesh.userData.component = 'stock';
-  const waterMaterials = cubeFaceMaterials(waterFaces);
+  const waterGlow = { value: 0 };
+  const waterMaterials = cubeFaceMaterials(waterFaces, waterGlow);
   const waterSlots = createPileSlots(data.waterCapacity);
   const waterTower = createTowerSlots(data.waterCapacity);
   const waterMesh = new InstancedMesh(geometry, waterMaterials, data.waterCapacity);
   waterMesh.count = 0;
   waterMesh.frustumCulled = false;
   scene.add(waterMesh);
-  const waterCenter = new Vector3();
+  const zurichMesh = new InstancedMesh(geometry, cubeFaceMaterials(waterFaces), data.zurich.slots);
+  zurichMesh.count = 0;
+  zurichMesh.frustumCulled = false;
+  scene.add(zurichMesh);
+  const waterCenter = new Vector3(), zurichCenter = new Vector3();
   let narrative = null;
   const piles = new Map();
   let formations = [];
@@ -161,15 +166,17 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const tint = new Color(), picker = new Raycaster();
   const owners = new Map(renderMeshes.map(mesh => [mesh, []]));
   let width = 0, height = 0;
-  let frame, previous;
-  let visible = false, timelineExpanded = false;
+  let frame, previous, ambient;
+  let visible = false, timelineHeight = 0, workspaceTop = 0;
 
   // Reserve space for the interface without reducing the canvas itself.
   function workspaceViewport() {
-    const expanded = timelineExpanded && !narrative;
+    const compact = width > 820 ? 100 : 128;
+    const height = narrative ? compact : timelineHeight || compact;
+    const top = narrative ? 0 : workspaceTop;
     return width > 820
-      ? { right: 245, top: 105, bottom: expanded ? 200 : 95 }
-      : { right: 22, top: 150, bottom: expanded ? 218 : 186 };
+      ? { right: 245, top: Math.max(105, top), bottom: height - 5 }
+      : { right: 22, top: Math.max(150, top), bottom: height + 58 };
   }
 
   function overviewZoom(view, aspect, workspace = 1) {
@@ -178,16 +185,18 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     const vertical = Math.max(.44, 1 - workspace * (top + bottom) / height);
     if (view === 'comparison') {
       const margin = width <= 820 ? .89 : .96;
-      return halfHeight / Math.max(rowWidth() / (aspect * horizontal * margin), (stackBounds.top * .61 + 1.05) / vertical);
+      return halfHeight / Math.max((rowWidth() + (narrative ? 0 : spacing / 2)) / (aspect * horizontal * margin), (stackBounds.top * .61 + 1.05) / vertical);
     }
     return halfHeight / Math.max(mapHalfWidth / (aspect * horizontal * .78), (mapHalfDepth + stackBounds.top / 2) / vertical);
   }
 
-  function projectViewport(workspace) {
+  function projectViewport(workspace, storyOffset, offsetMix) {
     const { right, top, bottom } = workspaceViewport();
     const halfWidth = halfHeight * width / height;
-    const x = workspace * halfWidth * right / (width * camera.zoom);
-    const y = workspace * halfHeight * (top - bottom) / (height * camera.zoom);
+    const x = workspace * halfWidth * right / (width * camera.zoom) -
+      (storyOffset ? (2 * storyOffset.x + storyOffset.width - width) / width * halfWidth / camera.zoom * offsetMix : 0);
+    const y = workspace * halfHeight * (top - bottom) / (height * camera.zoom) +
+      (storyOffset ? (2 * storyOffset.y + storyOffset.height - height) / height * halfHeight / camera.zoom * offsetMix : 0);
     camera.left = -halfWidth + x;
     camera.right = halfWidth + x;
     camera.top = halfHeight + y;
@@ -200,6 +209,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     const aspect = width / height;
     const focus = framing === 'focus' && centers.get(selected);
     desiredTarget.copy(focus || origin);
+    if (!focus && mode === 'comparison') desiredTarget.x = -spacing / 2;
     desiredTarget.y += stackBounds.top * .33;
     oldTarget.copy(controls.target);
     controls.target.lerp(desiredTarget, blend);
@@ -297,20 +307,22 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       centers.set(id, center);
       mapGrids[index].place(mapCubeSize, layout, glaciersVisible ? (1 - progress) * .38 : 0, center.x, center.z);
     });
+    const storyRegion = narrative ? storyWaterRegion(width, height) : null;
+    const frameMix = narrative?.frame === 'comparison' ? narrative.fit : 0;
     let moving = false;
-    waterMesh.count = 0;
+    waterMesh.count = zurichMesh.count = 0;
     const waterVolume = narrative?.water ?? data.swiss.volume;
     const cityVisible = narrative ? 1 : Math.min(1, progress * 2);
     if (narrative) {
       const { frame, fit } = narrative;
-      const aspect = width / height;
+      const aspect = storyRegion.width / storyRegion.height;
       const bounds = waterBounds.map(({ radius, top }, index) => ({
         radius: radius + (towerWaterBounds[index].radius - radius) * layout,
         top: top + (towerWaterBounds[index].top - top) * layout,
       }));
       const waterFits = bounds.map(({ radius, top }) => Math.max((radius + .46) / aspect, top * .78 + .56));
-      waterFits[0] = chapterFrame(waterSlots, 1, mapCubeSize, aspect).halfHeight * .86;
-      const comparisonFit = halfHeight / overviewZoom('comparison', aspect);
+      waterFits[0] = residentCameraHalfHeight(mapCubeSize, aspect);
+      const comparisonFit = halfHeight / overviewZoom('comparison', width / height);
       const comparing = frame === 'comparison';
       const [from, to] = (frame === 'individual' || frame === 'city') ? [waterFits[0], waterFits[1]]
         : frame === 'switzerland' ? [waterFits[1], waterFits[2]] : [waterFits[2], comparisonFit];
@@ -323,37 +335,35 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       if (comparing) direction.lerp(rowView, fit).normalize();
       camera.position.copy(direction).multiplyScalar(cameraDistance).add(controls.target);
       camera.lookAt(controls.target);
-      const half = from * (to / from) ** fit;
-      camera.zoom = halfHeight / half;
-      interaction?.apply(camera, direction, controls.target, cameraDistance, half, width, height);
+      const viewportScale = height / storyRegion.height;
+      const half = from * viewportScale * (to / (from * viewportScale)) ** fit;
+      const viewHalf = comparing ? half : from * (to / from) ** fit;
+      camera.zoom = halfHeight / (comparing ? half : viewHalf * viewportScale);
+      const logicalHeight = comparing ? height : storyRegion.height;
+      const logicalWidth = comparing ? width : storyRegion.width;
+      interaction?.apply(camera, direction, controls.target, cameraDistance, viewHalf, logicalWidth, logicalHeight);
       waterCenter.set(comparing ? cityX * fit : 0, 0, 0);
       moving = layout !== layoutTarget;
     } else {
       moving = frameCamera(blend);
       moving = controls.update() || moving || mixture !== goal || layout !== layoutTarget;
       waterCenter.set(cityX, 0, 0);
+      const { x, z } = data.zurich.position;
+      zurichCenter.set(x * mapFactor * (1 - progress) + (cityX - spacing) * progress, 0, z * mapFactor * (1 - progress));
     }
-    projectViewport(narrative ? (narrative.frame === 'comparison' ? narrative.fit : 0) : 1);
+    projectViewport(narrative ? frameMix : 1, storyRegion, 1 - frameMix);
     updateDisplayCamera();
     if (cityVisible > 0) {
       const cells = measureCubes(waterVolume, mapVolumePerCube, Infinity);
+      if (narrative?.frame === 'individual' && !cells.slots) outlines.push(0, mapCubeSize / 2, 0, mapCubeSize);
       for (const material of waterMaterials) {
         material.opacity = cityVisible;
         material.transparent = cityVisible < 1;
         material.depthWrite = cityVisible === 1;
       }
-      for (let index = 0; index < cells.slots; index++) {
-        const slot = interpolateSlot(waterSlots[index], waterTower[index], layout);
-        const fraction = index < cells.count ? 1 : cells.fraction;
-        const pose = gridCubePose(slot, mapCubeSize, 1, fraction);
-        transform.position.set(waterCenter.x + pose.x, pose.y, pose.z);
-        transform.scale.set(mapCubeSize, pose.height, mapCubeSize);
-        transform.updateMatrix();
-        waterMesh.setMatrixAt(waterMesh.count++, transform.matrix);
-        if (fraction < 1 && cityVisible > .9) outlines.push(transform.position.x, pose.cellY, pose.z, mapCubeSize);
-      }
-      waterMesh.instanceMatrix.needsUpdate = true;
+      drawWater(waterMesh, cells, waterCenter, cityVisible > .9);
     }
+    if (!narrative) drawWater(zurichMesh, data.zurich, zurichCenter, true);
     moving ||= support !== Number(showIceStock);
     camera.updateMatrixWorld();
 
@@ -421,27 +431,65 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     canvas.dataset.comparisonProgress = progress.toFixed(4);
     canvas.dataset.formationProgress = layout.toFixed(4);
     canvas.dataset.waterCubes = String(waterMesh.count);
+    canvas.dataset.zurichCubes = String(zurichMesh.count);
     canvas.dataset.waterVolume = String(cityVisible ? waterVolume : 0);
+    canvas.toggleAttribute('data-water-filling', Boolean(narrative?.filling));
+    delete canvas.dataset.openingBridge;
     canvas.dataset.iceCubes = String(stockMesh.count);
     renderer.localClippingEnabled = true;
     canvas.dataset.projection = side === 1 ? 'side' : side === 0 ? 'perspective' : 'transition';
-    renderer.render(scene, displayCamera);
+    render();
     const waterLabel = (!narrative || narrative.frame === 'comparison' && narrative.fit === 1) && cityVisible > .75 && waterMesh.count
       ? projectAnchor(waterCenter, displayCamera, width, height) : null;
+    const cityLabel = zurichMesh.count ? projectAnchor(zurichCenter, displayCamera, width, height) : null;
     drawLabels(formations.map(({ id }) => {
       projected.copy(centers.get(id));
       projected.y = tops.get(id) ?? 0;
       projected.project(displayCamera);
       return { id, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2, depth: projected.z };
-    }), width, height, glaciersVisible, waterLabel);
+    }), width, height, glaciersVisible, waterLabel, cityLabel);
     drawInspection(anchor);
     return moving || side !== Number(sideActive());
+  }
+
+  function drawWater(mesh, cells, center, showRemainder) {
+    for (let index = 0; index < cells.slots; index++) {
+      const slot = interpolateSlot(waterSlots[index], waterTower[index], layout);
+      const fraction = index < cells.count ? 1 : cells.fraction;
+      const pose = gridCubePose(slot, mapCubeSize, 1, fraction);
+      transform.position.set(center.x + pose.x, pose.y, center.z + pose.z);
+      transform.scale.set(mapCubeSize, pose.height, mapCubeSize);
+      transform.updateMatrix();
+      mesh.setMatrixAt(mesh.count++, transform.matrix);
+      if (fraction < 1 && showRemainder) outlines.push(transform.position.x, pose.cellY, transform.position.z, mapCubeSize);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  const canGlow = () => visible && narrative && !narrative.filling &&
+    narrative.frame !== 'comparison' && waterMesh.count > 0 && !reducedMotion.matches && !document.hidden;
+
+  function render() {
+    waterGlow.value = canGlow() ? (performance.now() % 12000) / 12000 : 0;
+    renderer.render(scene, displayCamera);
+  }
+
+  function updateAmbient() {
+    if (canGlow()) {
+      ambient ??= setInterval(() => {
+        if (frame === undefined && canGlow()) render();
+      }, 85);
+    } else {
+      clearInterval(ambient);
+      ambient = undefined;
+    }
   }
 
   function tick(now) {
     const elapsed = Math.max(1, Math.min(64, now - previous));
     previous = now;
     frame = draw(elapsed) ? requestAnimationFrame(tick) : undefined;
+    updateAmbient();
   }
 
   function animate() {
@@ -451,6 +499,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   }
   const unsubscribe = interaction?.subscribe(animate);
   reducedMotion.addEventListener('change', animate);
+  document.addEventListener('visibilitychange', updateAmbient);
 
   function show(items) {
     formations = items;
@@ -514,6 +563,8 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   function dispose() {
     unsubscribe?.();
     reducedMotion.removeEventListener('change', animate);
+    document.removeEventListener('visibilitychange', updateAmbient);
+    clearInterval(ambient);
     observer.disconnect();
     controls.dispose();
     cancelAnimationFrame(frame);
@@ -531,6 +582,8 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     }
     materials.flat().forEach(material => material.dispose());
     waterMesh.dispose();
+    zurichMesh.dispose();
+    zurichMesh.material.forEach(material => material.dispose());
     waterMaterials.forEach(material => material.dispose());
   }
   function pick(event) {
@@ -568,8 +621,14 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       animate();
     },
     resize,
-    setTimelineExpanded(value) {
-      timelineExpanded = value;
+    setWorkspaceTop(value) {
+      if (workspaceTop === value) return;
+      workspaceTop = value;
+      if (!interacted && !narrative) framing = focused ? 'focus' : 'fit';
+      animate();
+    },
+    setTimelineHeight(value) {
+      timelineHeight = value;
       if (!interacted) framing = focused ? 'focus' : 'fit';
       animate();
     },
@@ -588,6 +647,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
         controls.enabled = false;
         cancelAnimationFrame(frame);
         frame = undefined;
+        updateAmbient();
       }
     },
     enter(pose, active) {
@@ -605,6 +665,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
         framing = 'reset';
       }
       if (narrative) draw(0);
+      updateAmbient();
       animate();
     },
     setMode(value) {

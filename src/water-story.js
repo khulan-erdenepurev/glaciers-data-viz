@@ -27,6 +27,8 @@ export function mountWaterStory(zurich, observations, formationMode) {
   const { signal } = controller;
 
   const header = story.querySelector('.chapter-header');
+  const reading = story.querySelector('.story-reading');
+  const inspector = get('story-controls');
   const measureHeader = new ResizeObserver(() => story.style.setProperty('--header-height', header.offsetHeight + 'px'));
   measureHeader.observe(header);
   let chapter;
@@ -87,7 +89,12 @@ export function mountWaterStory(zurich, observations, formationMode) {
       get('chapter-title').textContent = title;
       get('chapter-lead').textContent = introduction;
       for (const id of ['explorer-heading','explorer-readings','season-axis']) get(id).hidden = !detail;
-      get('story-controls').hidden = detail;
+      inspector.hidden = detail;
+      if (detail || next === 'comparison') inspector.prepend(reading);
+      else header.append(reading);
+      get('story-formation').hidden = detail;
+      story.querySelector('.story-glacier-choice').hidden = next !== 'comparison';
+      get('replay-water').hidden = detail || next === 'comparison';
       story.querySelector('.story-stock-toggle').hidden = next !== 'comparison';
       if (detail) {
         story.style.setProperty('--outgoing', 1);
@@ -109,13 +116,14 @@ export function mountWaterStory(zurich, observations, formationMode) {
     const pose = waterStoryPose(next, progress, volume, zurichWater.volumeM3);
     const amount = pose.reading ?? comparisonNet * pose.seasonal;
     const figure = get('cube-values');
+    figure.setAttribute('aria-live', pose.filling ? 'off' : 'polite');
     if (figure.dataset.volume !== String(amount)) {
       renderVolume(figure, amount, { signed: next === 'comparison', words: true });
       figure.dataset.volume = amount;
     }
     const stockReading = get('story-stock-reading');
     stockReading.hidden = next !== 'comparison';
-    if (next === 'comparison') get('water-basis').textContent = pose.seasonal === 1 ? `Five glaciers · 2024/25 · ${nationalShare} of Swiss public supply by volume` : 'Five glaciers · 2024/25';
+    if (next === 'comparison') get('water-basis').textContent = pose.seasonal === 1 ? `2024/25 · Five glaciers · ${nationalShare} of Swiss public supply by volume` : 'Five glaciers · 2024/25';
     story.style.setProperty('--outgoing', 1 - revealBetween(next === 'comparison' ? progress.handoff : progress.fraction, .55, 1));
     return pose;
   }
@@ -132,6 +140,7 @@ export function mountWaterStory(zurich, observations, formationMode) {
 
   return {
     syncScroll,
+    formationMode,
     camera,
     renderer: scene?.renderer,
     zurich: zurichWater,

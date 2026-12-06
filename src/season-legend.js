@@ -48,8 +48,25 @@ export function bindComponentLegend(container, onPick, signal) {
       : `${number.format(encoding.count)} full cubes${encoding.remainder ? ' + partial cell' : ''}`;
     const details = encoding?.volume == null ? '' : dualVolume(encoding.volume, { exact: true, signed: component !== 'stock' });
     const remainder = encoding?.remainder ? ' · Partial fill ' + dualVolume(encoding.remainder, { exact: true }) : '';
-    const text = component ? `${name} · ${summary}${details ? ' · ' + details : ''}${remainder}` : '';
-    if (reading.textContent !== text) reading.textContent = text;
+    const text = component ? `${name} · ${details || summary}` : '';
+    const cubes = details ? `${summary}${remainder}` : '';
+    if (reading.dataset.value !== text || reading.dataset.cubes !== cubes) {
+      reading.dataset.value = text;
+      reading.dataset.cubes = cubes;
+      reading.replaceChildren();
+      if (text) {
+        const value = document.createElement('span');
+        value.className = 'component-value';
+        value.textContent = text;
+        reading.append(value);
+      }
+      if (cubes) {
+        const note = document.createElement('span');
+        note.className = 'component-cubes';
+        note.textContent = cubes;
+        reading.append(note);
+      }
+    }
     return active;
   };
 }

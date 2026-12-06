@@ -82,3 +82,21 @@ export function chapterFrame(slots, count, size, aspect, separation = 0) {
 export function chapterCameraAt(from, to, t) {
   return { center: from.center.clone().lerp(to.center, t), halfHeight: from.halfHeight + (to.halfHeight - from.halfHeight) * t };
 }
+
+
+export const residentCameraDistance = 360;
+
+export function residentCameraHalfHeight(edge, aspect) {
+  return chapterFrame([{ x: 0, y: 0, z: 0 }], 1, edge, aspect).halfHeight * .86;
+}
+
+// The rendering surface fills the story. Water scenes use a smaller framing
+// region within it so the formation has clearance from the editorial overlays.
+export function storyWaterRegion(width, height) {
+  const desktop = width >= 900;
+  const viewWidth = width * (desktop ? .55 : .93);
+  const viewHeight = height * (desktop ? .55 : .38);
+  return { width: viewWidth, height: viewHeight,
+    x: width * (desktop ? .61 : .48) - viewWidth / 2,
+    y: height * (desktop ? .56 : .58) - viewHeight / 2 };
+}

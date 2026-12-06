@@ -350,3 +350,14 @@ body[data-side-locked] #view-controls :is([data-narrative-camera],[data-narrativ
   #story[data-narrative] #chapter-lead {max-width:43ch}
   #story[data-narrative]:not([data-chapter="comparison"]) .story-composition {bottom:215px}
 }
+
+.story-stage[data-opening-arrival] > .chapter-header {opacity:var(--opening-arrival)}
+.story-stage[data-opening-arrival] :is(#story-controls,#view-controls,.story-composition) {visibility:hidden}
+#story #replay-water:not([hidden]) {
+  background:transparent;
+  border:1px solid var(--rule);
+  color:var(--muted);
+  padding:.3rem .45rem;
+  font:500 .72rem var(--sans);
+}
+#story #replay-water:is(:hover,:focus-visible) {color:var(--ink);border-color:var(--accent)}

@@ -1,3 +1,5 @@
+import { waterFillProgress } from './atlas-story-data.js';
+import { revealBetween } from './narrative-handoff.js';
 import { mountPrologue, openingStops } from './glacier-prologue.js';
 
 const clamp = value => Math.min(1, Math.max(0, value));
@@ -5,13 +7,12 @@ const clamp = value => Math.min(1, Math.max(0, value));
 export function chapterProgress(tops, height) {
   const index = Math.max(0, tops.findLastIndex(top => top <= 0.5));
   const untilNext = tops[index + 1] ?? Infinity;
-  // Each pinned chapter reserves separate scroll distances for fill, reading and exit.
-  const accumulation = index < 4 ? clamp(-tops[index] / (height * [0.65, 0.91, 0.91, 1.15][index])) : 1;
+  const comparison = index < 3 ? 0 : clamp(-tops[3] / (height * 1.15));
   const transitionDistance = height * .7;
   const fraction = index < 3 ? clamp(1 - untilNext / transitionDistance) : 0;
   // The comparison rests before the final viewport-length passage into the map.
   const handoff = clamp(1 - tops[4] / (height * 1.05));
-  return { index, fraction, accumulation, map: handoff ** 2 * (3 - 2 * handoff), handoff };
+  return { index, fraction, comparison, map: handoff ** 2 * (3 - 2 * handoff), handoff };
 }
 
 export function progressChapter(chapter) {
@@ -31,9 +32,9 @@ export function mountAtlasNavigation(story, updateMap) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  let destination, frame, active, workspace;
+  let destination, frame, active, workspace, fillStarted;
   const opening = openingStops.map(id => document.getElementById(id));
-  const prologue = mountPrologue(document.querySelector('#prologue'), story.renderer, story.camera);
+  const prologue = mountPrologue(document.querySelector('#prologue'), story.renderer, story.camera, document.querySelector('#cube-stage'), story.formationMode);
   const continuation = document.querySelector('.continue-story');
   let scrollHeight = innerHeight;
 
@@ -47,10 +48,10 @@ export function mountAtlasNavigation(story, updateMap) {
     if (link && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
   }
 
-  function update() {
+  function update(now) {
     frame = 0;
     const tops = stops.map(stop => stop.getBoundingClientRect().top);
-    const { index, fraction, handoff, accumulation } = chapterProgress(tops, innerHeight);
+    const { index, fraction, handoff, comparison } = chapterProgress(tops, innerHeight);
     const openingProgress = Math.max(0, 4 * (-opening[0].getBoundingClientRect().top) / (tops[0] - opening[0].getBoundingClientRect().top));
     const intro = !workspace && tops[0] > 0.5;
     const entering = !workspace && index === 4 && (!destination || destination === 'glacier-map');
@@ -64,8 +65,11 @@ export function mountAtlasNavigation(story, updateMap) {
     const arena = chapter === 'arena';
     const narrative = ids.slice(0, 4).includes(chapter);
     const showStory = narrative || chapter === 'explorer';
-    layers[0].style.visibility = showStory ? 'visible' : 'hidden';
+    const arrival = intro && !reduced.matches ? revealBetween(openingProgress, 3.28, 4) : 0;
+    layers[0].style.visibility = showStory || arrival ? 'visible' : 'hidden';
     layers[0].inert = !showStory;
+    layers[0].toggleAttribute('data-opening-arrival', arrival > 0);
+    layers[0].style.setProperty('--opening-arrival', arrival);
     document.body.dataset.view = chapter;
     const sequence = [...openingStops,...ids];
     continuation.href = '#' + (sequence[sequence.indexOf(chapter)+1] || 'glacier-map');
@@ -74,15 +78,18 @@ export function mountAtlasNavigation(story, updateMap) {
     layers[2].style.visibility = arena ? 'visible' : 'hidden';
     layers[2].inert = !arena;
 
-    const relief = intro && openingProgress > .12 && openingProgress < 3.12;
+    const relief = intro && openingProgress > .12 && openingProgress < 4;
     const cameraActive = relief || showStory;
     document.querySelector('.prologue-camera').hidden = !relief || !story.renderer;
     // Release the narrative controls before the Explorer claims the shared canvas.
     if (!cameraActive) story.camera?.activate(false);
-    const progress = reduced.matches ? { accumulation: 1, fraction: 0, handoff: 0 } : { accumulation, fraction, handoff };
+    if (active !== chapter) fillStarted = now;
+    const fill = waterFillProgress(chapter, now - fillStarted, reduced.matches);
+    const progress = reduced.matches ? { fill, comparison: 1, fraction: 0, handoff: 0 } : { fill, comparison, fraction, handoff };
     if (intro) {
       story.setVisible(false);
       updateMap(null);
+      if (arrival) story.syncScroll('individual', { fill: 0, fraction: 0 });
       prologue(openingProgress);
     } else {
       prologue(null);
@@ -109,6 +116,7 @@ export function mountAtlasNavigation(story, updateMap) {
     }
     if (destination === chapter) destination = undefined;
     if (!destination && location.hash !== '#' + chapter) history.replaceState(null, '', '#' + chapter);
+    if (fill < 1) schedule();
   }
 
   function schedule() {
@@ -154,6 +162,11 @@ export function mountAtlasNavigation(story, updateMap) {
       });
     }
   }, options);
+  document.querySelector('#replay-water').addEventListener('click', () => {
+    fillStarted = performance.now();
+    schedule();
+  }, options);
+  reduced.addEventListener('change', schedule, options);
   window.addEventListener('popstate', () => go(location.hash.slice(1) || 'opening'), options);
   for (const type of ['wheel', 'touchstart', 'pointerdown']) {
     window.addEventListener(type, () => { if (!workspace) destination = undefined; }, { ...options, passive: true });

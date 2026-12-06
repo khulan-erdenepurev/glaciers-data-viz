@@ -17,6 +17,7 @@ import './refinement.css';
 import './grid-exhibition.css';
 import './explorer-workspace.css';
 import './history-timeline.css';
+import './story-layout.css';
 
 document.documentElement.style.setProperty('--ice-cube', iceFaces[4]);
 document.documentElement.style.setProperty('--water-cube', waterFaces[4]);

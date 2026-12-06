@@ -24,7 +24,7 @@ function yearSpans(years) {
   return spans.map(([start, end]) => start === end ? String(start) : `${start}–${end}`).join(', ');
 }
 
-export function mountHistoryTimeline(root, records, glacierCount, initialYear, selectYear, setExpanded, signal) {
+export function mountHistoryTimeline(root, records, glacierCount, initialYear, selectYear, setTimelineHeight, signal) {
   const get = selector => root.querySelector(selector);
   const track = get('.timeline-track');
   const bars = get('.timeline-bars');
@@ -172,59 +172,64 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
     }, options);
   }
 
-  const minimumWidth = 640;
-  function maximumWidth() {
-    const parent = root.parentElement.getBoundingClientRect();
-    return parent.width - 2 * (root.getBoundingClientRect().left - parent.left);
+  function heightLimits() {
+    const { minHeight, maxHeight } = getComputedStyle(root);
+    return [parseFloat(minHeight), parseFloat(maxHeight)];
   }
 
-  function updateWidth(value) {
-    const maximum = maximumWidth();
-    const minimum = Math.min(minimumWidth, maximum);
-    const width = clamp(value, minimum, maximum);
-    root.style.setProperty('--history-width', `${width}px`);
-    grip.setAttribute('aria-valuenow', String(Math.round(100 * (width - minimum) / (maximum - minimum || 1))));
-    grip.setAttribute('aria-valuetext', `${Math.round(width)} pixels`);
+  function updateHeight(value) {
+    const [min, max] = heightLimits();
+    const height = clamp(value, min, max);
+    const expanded = height > min + 2;
+    if (expanded) root.style.setProperty('--history-height', `${height}px`);
+    else root.style.removeProperty('--history-height');
+    expand.setAttribute('aria-expanded', String(expanded));
+    expand.textContent = expanded ? 'Collapse' : 'Expand';
   }
 
-  function syncWidth() {
-    if (!root.hasAttribute('data-expanded') && root.getBoundingClientRect().width) {
-      const width = root.getBoundingClientRect().width;
-      const max = maximumWidth(), min = Math.min(minimumWidth, max);
-      grip.setAttribute('aria-valuenow', String(Math.round(100 * (width - min) / (max - min || 1))));
-      grip.setAttribute('aria-valuetext', `${Math.round(width)} pixels`);
-    }
+  function publishHeight() {
+    const height = root.getBoundingClientRect().height;
+    if (!height) return;
+    const [min, max] = heightLimits();
+    root.parentElement.style.setProperty('--timeline-height', `${height}px`);
+    grip.setAttribute('aria-valuenow', String(Math.round(100 * clamp((height - min) / (max - min || 1), 0, 1))));
+    grip.setAttribute('aria-valuetext', `${Math.round(height)} pixels high`);
+    setTimelineHeight(height);
   }
 
+  const chartSize = new ResizeObserver(publishHeight);
+  chartSize.observe(root);
+  signal.addEventListener('abort', () => chartSize.disconnect(), { once: true });
   expand.addEventListener('click', () => {
-    const open = root.toggleAttribute('data-expanded');
-    expand.setAttribute('aria-expanded', String(open));
-    expand.textContent = open ? 'Collapse' : 'Expand';
-    setExpanded(open);
-    syncWidth();
+    const [min, max] = heightLimits();
+    updateHeight(expand.getAttribute('aria-expanded') === 'true' ? min : max);
   }, options);
   grip.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
-    sizing = { id: event.pointerId, x: event.clientX, width: root.getBoundingClientRect().width };
+    sizing = { id: event.pointerId, y: event.clientY, height: root.getBoundingClientRect().height };
     grip.setPointerCapture(event.pointerId);
     root.setAttribute('data-resizing', '');
   }, options);
   grip.addEventListener('pointermove', event => {
-    if (sizing?.id === event.pointerId) updateWidth(sizing.width + event.clientX - sizing.x);
+    if (sizing?.id === event.pointerId) updateHeight(sizing.height + sizing.y - event.clientY);
   }, options);
   grip.addEventListener('lostpointercapture', () => {
     sizing = undefined;
     root.removeAttribute('data-resizing');
   }, options);
   grip.addEventListener('keydown', event => {
-    const width = root.getBoundingClientRect().width;
-    const sizes = { ArrowLeft: width - 32, ArrowRight: width + 32, Home: minimumWidth, End: maximumWidth() };
+    const height = root.getBoundingClientRect().height;
+    const [min, max] = heightLimits();
+    const sizes = { ArrowDown: height - 24, ArrowUp: height + 24, Home: min, End: max };
     if (!Object.hasOwn(sizes, event.key)) return;
     event.preventDefault();
-    updateWidth(sizes[event.key]);
+    updateHeight(sizes[event.key]);
   }, options);
-  window.addEventListener('resize', syncWidth, options);
-  grip.addEventListener('focus', syncWidth, options);
+  window.addEventListener('resize', () => {
+    if (root.style.getPropertyValue('--history-height')) {
+      updateHeight(parseFloat(root.style.getPropertyValue('--history-height')));
+    }
+  }, options);
 
   archive.addEventListener('click', () => {
     const expanded = archive.getAttribute('aria-pressed') === 'true';
@@ -313,9 +318,9 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
   root.dataset.mode = mode;
   root.dataset.style = 'bar';
   drawChart();
-  syncWidth();
   return {
     stop,
+    height: () => root.getBoundingClientRect().height,
     renderYear(year) { current = year; render(); },
     selectGlacier(id, label) {
       selected = id;

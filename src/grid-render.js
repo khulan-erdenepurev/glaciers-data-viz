@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferGeometry, EdgesGeometry, Float32BufferAttribute,
   LineBasicMaterial, LineSegments } from 'three';
 
-export function addCubeGrid(scene, columns = 41, rows = 17) {
+export function addCubeGrid(scene, columns = 41, rows = 17, fade = false) {
   const vertices = [];
   for (let x = -columns / 2; x <= columns / 2; x++) {
     vertices.push(x, 0, -rows / 2, x, 0, rows / 2);
@@ -12,6 +12,17 @@ export function addCubeGrid(scene, columns = 41, rows = 17) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
   const material = new LineBasicMaterial({ color: '#5688a9', transparent: true, depthWrite: false });
+  if (fade) {
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying vec2 gridPosition;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\ngridPosition = position.xz;');
+      shader.fragmentShader = 'varying vec2 gridPosition;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>', `#include <color_fragment>
+        vec2 extent = abs(gridPosition) / vec2(${(columns / 2).toFixed(2)}, ${(rows / 2).toFixed(2)});
+        diffuseColor.a *= (1. - smoothstep(.25, 1., extent.x)) * (1. - smoothstep(.25, 1., extent.y));`);
+    };
+    material.customProgramCacheKey = () => `feathered-grid-${columns}-${rows}`;
+  }
   const helper = new LineSegments(geometry, material);
   helper.renderOrder = 1;
   scene.add(helper);
@@ -39,6 +50,7 @@ export function addPartialOutlines(scene, capacity = 24) {
   scene.add(lines);
   let count = 0;
   return {
+    opacity(fraction) { material.opacity = .63 * fraction; },
     reset() { count = 0; },
     push(x, y, z, edge) {
       if (count + vertices.count > positions.count) return;

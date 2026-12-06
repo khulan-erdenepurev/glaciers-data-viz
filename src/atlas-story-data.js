@@ -1,7 +1,12 @@
 import { revealBetween } from './narrative-handoff.js';
 import { waterEquivalentVolume } from './data.js';
 
-const lerp = (from, to, progress) => from * (1 - progress) + to * progress;
+const fillDurations = { individual: 1500, city: 2200, switzerland: 3000 };
+
+export function waterFillProgress(chapter, elapsed, reduced = false) {
+  if (reduced || !Object.hasOwn(fillDurations, chapter)) return 1;
+  return revealBetween(elapsed, 0, fillDurations[chapter]);
+}
 
 export const swissDrinkingWater = Object.freeze({
   volumeM3: 916_000_000,
@@ -10,23 +15,17 @@ export const swissDrinkingWater = Object.freeze({
   source: 'https://dam-api.bfs.admin.ch/hub/api/dam/assets/36768514/master#page=2',
 });
 
-export function waterStoryPose(chapter, { accumulation, handoff }, resident, zurich) {
-  const fill = revealBetween(accumulation, 0, 1);
-  if (chapter === 'individual') {
-    const reading = resident * fill;
-    return { reading, water: reading, fit: 0, frame: 'individual', stock: 0, seasonal: 0, exit: 0 };
+export function waterStoryPose(chapter, { fill, comparison, handoff }, resident, zurich) {
+  if (Object.hasOwn(fillDurations, chapter)) {
+    const total = chapter === 'individual' ? resident : chapter === 'city' ? zurich : swissDrinkingWater.volumeM3;
+    const reading = total * fill;
+    return { reading, water: reading, fit: chapter === 'individual' ? 0 : fill,
+      frame: chapter, stock: 0, seasonal: 0, exit: 0, filling: fill < 1 };
   }
-  if (chapter === 'city' || chapter === 'switzerland') {
-    const city = chapter === 'city';
-    const start = city ? resident : zurich;
-    const end = city ? zurich : swissDrinkingWater.volumeM3;
-    const reading = lerp(start, end, fill);
-    return { reading, water: reading, fit: fill, frame: city ? 'city' : 'switzerland', stock: 0, seasonal: 0, exit: 0 };
-  }
-  const seasonal = revealBetween(fill, .48, 1);
-  const exit = revealBetween(handoff, 0, 1);
+  const eased = revealBetween(comparison, 0, 1);
   return { reading: null, water: swissDrinkingWater.volumeM3,
-    fit: fill, frame: 'comparison', stock: revealBetween(fill, 0, .48), seasonal, exit };
+    fit: eased, frame: 'comparison', stock: revealBetween(eased, 0, .48),
+    seasonal: revealBetween(eased, .48, 1), exit: revealBetween(handoff, 0, 1) };
 }
 
 export function netHistory(records, selected, first, last) {

@@ -8,6 +8,11 @@ export const defaultMapYear = 2025;
 export const defaultExplorerArrangement = 'map';
 export const mapVolumePerCube = waterEquivalentCubeUnit;
 export const mapCubeSize = waterCubeEdge;
+// A mapped reference point in the municipality, independent of the accounting area.
+export const zurichReference = Object.freeze({
+  point: Object.freeze([2_682_932, 1_245_751]),
+  source: 'https://www.stadt-zuerich.ch/de/stadtleben/sport-und-erholung/gewaesser/wetterstationen.html',
+});
 
 // Translate and uniformly scale LV95 metres. East is +X and north is −Z.
 export function lv95ToScene([easting, northing]) {

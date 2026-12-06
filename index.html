@@ -28,7 +28,7 @@
       <details><summary>Estimate &amp; relief sources</summary><p>Grab et al. estimated 11.70 km³ of ice in 2016. Assuming a bulk ice density of 900 kg/m³ and water density of 1,000 kg/m³ gives 10.53 billion m³ (10.53 trillion litres) of water equivalent. Annual balance measures the change in storage over one year.</p><p>The relief uses the main SGI 2023 outline and elevations interpolated from archived radar-profile DEM samples, with 1.6× vertical exaggeration. The interior is an abstract transition.</p><a href="https://doi.org/10.1017/jog.2021.55">Ice volume study</a> · <a href="https://wgms.ch/downloads/Cogley_etal_2011.pdf">Density convention</a> · <a href="https://doi.org/10.18750/icethickness.2020.r2020">Survey profiles</a> · <a href="https://doi.org/10.18750/inventory.sgi2023.r2026">Inventory</a></details></div>
       <div class="opening-copy opening-question"><small>Water at the human scale</small><h2>How much water<br>do <em>you use?</em></h2></div>
     </section>
-    <a class="continue-story" data-atlas-link href="#aletsch">↓ &nbsp; Scroll to continue</a>
+    <a class="continue-story" data-atlas-link href="#aletsch"><span aria-hidden="true">↓</span> Scroll to continue</a>
     <main>
       <h1 class="visually-hidden">Swiss glacier and water atlas</h1>
       <p id="status" role="status">Loading observations…</p>
@@ -62,15 +62,26 @@
               </div>
             </section>
           </div>
-          <div class="story-composition">
-            <div id="cube-stage"></div>
-            <div id="season-axis" hidden aria-hidden="true"><span>Zero plane</span></div>
-          </div>
-          <div id="view-controls" class="story-control orbit-controls" hidden>
-            <span>Drag to orbit · Shift-drag to pan</span>
-            <button type="button" data-narrative-camera aria-pressed="false">Camera mode</button>
-            <button type="button" data-narrative-reset>Reset camera</button>
-            <button class="view-elevation" type="button" data-side-view hidden>2D Side View</button>
+          <div class="story-scene-region">
+            <div class="story-scene-tools">
+              <div id="story-formation" class="formation-toggle visual-segment" role="group" aria-label="Cube formation">
+                <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
+                <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
+              </div>
+              <div id="view-controls" class="story-control orbit-controls" hidden>
+                <span>Drag to orbit · Shift-drag to pan</span>
+                <button type="button" data-narrative-camera aria-pressed="false">Camera mode</button>
+                <button type="button" data-narrative-reset>Reset camera</button>
+                <div class="story-view-switch visual-segment" role="group" aria-label="Camera projection" hidden>
+                  <button type="button" data-side-view="perspective" aria-pressed="true">3D Perspective</button>
+                  <button type="button" data-side-view="side" aria-pressed="false">2D Side View</button>
+                </div>
+              </div>
+            </div>
+            <div class="story-composition">
+              <div id="cube-stage"></div>
+              <div id="season-axis" hidden aria-hidden="true"><span>Zero plane</span></div>
+            </div>
           </div>
           <p id="cube-render-status" role="status"></p>
           <section id="explorer-readings" hidden aria-label="Seasonal observations">
@@ -106,15 +117,16 @@
             </details>
           </section>
           <div class="story-inspector" id="story-controls">
-            <section class="story-reading" aria-label="Water consumption">
+            <section class="story-reading" aria-labelledby="water-reading-label">
               <p class="reading-label" id="water-reading-label"></p>
               <p class="primary-figure" id="cube-values" aria-live="polite"></p>
               <p class="reading-caption" id="water-basis"></p>
             </section>
             <aside class="story-notes">
               <div class="story-legend cube-legend"><div id="cube-unit"></div><small id="unit-remainder"></small></div>
-              <div id="story-formation" class="formation-toggle" role="group" aria-label="Cube formation"><button data-formation="mountain" aria-pressed="true">Mountain</button><button data-formation="tower" aria-pressed="false">Tower</button></div>
+              <label class="story-glacier-choice" hidden>Inspect glacier <select id="story-glacier"></select></label>
               <label class="stock-toggle story-stock-toggle" hidden><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
+              <button id="replay-water" type="button">Replay animation</button>
               <p id="cube-scale-note" aria-hidden="true"></p>
               <details id="story-method">
                 <summary>Data &amp; method</summary>
@@ -159,24 +171,27 @@
           <h2 id="geographic-title" tabindex="-1">Glacier Explorer</h2>
           <p class="map-intro">Five glaciers on one water-equivalent scale.</p>
         </div>
-        <div class="geographic-tools">
-          <div class="geographic-modes" role="group" aria-label="Glacier arrangement">
-            <button type="button" data-map-mode="map" aria-pressed="true">Explore on map</button>
+        <div class="geographic-tools explorer-toolbar" aria-label="Visualization controls" role="group">
+          <div class="visual-segment" role="group" aria-label="Glacier arrangement">
+            <button type="button" data-map-mode="map" aria-pressed="true">Map</button>
             <button type="button" data-map-mode="comparison" aria-pressed="false">Comparison</button>
           </div>
-          <button class="view-elevation" type="button" data-side-view>2D Side View</button>
-          <button type="button" data-map-reset disabled>Reset camera</button>
-          <button type="button" data-map-full aria-pressed="false">Full screen</button>
+          <div class="formation-toggle visual-segment" role="group" aria-label="Cube formation">
+            <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
+            <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
+          </div>
+          <div class="visual-segment" role="group" aria-label="Camera projection">
+            <button type="button" data-side-view="perspective" aria-pressed="true">3D Perspective</button>
+            <button type="button" data-side-view="side" aria-pressed="false">2D Side View</button>
+          </div>
+          <label class="stock-toggle"><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
+          <div class="explorer-camera-actions" role="group" aria-label="Camera and display">
+            <button type="button" data-map-reset disabled>Reset camera</button>
+            <button type="button" data-map-full aria-pressed="false">Full screen</button>
+          </div>
         </div>
       </header>
       <div class="geographic-body">
-        <div class="map-formation cube-controls">
-        <div class="formation-toggle" role="group" aria-label="Cube formation">
-          <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
-          <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
-        </div>
-          <label class="stock-toggle"><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
-        </div>
         <div class="geographic-stage">
           <div class="geographic-labels"><svg aria-hidden="true"></svg></div>
           <p class="map-gestures">Drag to orbit · Scroll to zoom · Shift-drag to pan</p>
@@ -273,7 +288,7 @@
           </details>
           <span data-last></span>
         </div>
-        <div class="timeline-resize" role="separator" aria-label="Timeline width" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
+        <div class="timeline-resize" role="separator" aria-label="Timeline height" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
       </section>
     </section>
     <section id="arena" class="arena" aria-labelledby="arena-title" hidden>
