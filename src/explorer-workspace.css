@@ -1,5 +1,8 @@
 /* Full-viewport stage with edge controls. Only panels intercept gestures. */
-body[data-view="glacier-map"] .atlas-bar {display:none}
+body[data-view="glacier-map"] .atlas-bar {display:contents}
+body[data-view="glacier-map"] .atlas-bar > :not(.chapter-nav) {display:none}
+.chapter-nav a span {opacity:1}
+.chapter-nav a:not([aria-current]) span {color:var(--muted)}
 #glacier-map {
   inset:0;
   --edge:clamp(10px,2vw,28px);
@@ -67,8 +70,8 @@ body[data-view="glacier-map"] .atlas-bar {display:none}
 }
 #glacier-map [data-map-legend] {
   position:absolute;
-  inset:calc(var(--edge) + 75px) var(--edge) auto auto;
-  width:212px;
+  inset:calc(var(--edge) + 75px) calc(var(--edge) + 14px) auto auto;
+  width:194px;
   z-index:3;
   padding-top:7px;
   background:var(--paper);
@@ -224,4 +227,201 @@ body[data-view="glacier-map"] .atlas-bar {display:none}
 @media (max-width: 820px) {
   #glacier-map .map-formation {bottom: calc(var(--timeline-height) + 186px)}
   .formation-toggle button[data-formation]:not([hidden]) {min-width: 67px; min-height: 33px}
+}
+
+/* The country comparison opens out from the previous stage underneath the captions. */
+#story[data-chapter="comparison"] .chapter-header {
+  position: absolute;
+  top: 2.5%;
+  left: var(--gutter);
+  z-index: 3;
+  max-width: min(66%, 37rem);
+}
+#story[data-chapter="comparison"] .chapter-header h2 {
+  font-size: clamp(30px, 3.45vw, 55px);
+}
+#story[data-chapter="comparison"] #chapter-lead {max-width: 57ch}
+#story[data-chapter="comparison"] #story-controls {
+  z-index: 3;
+  right: var(--gutter);
+}
+#story[data-chapter="comparison"] #story-controls .story-reading {
+  position: absolute;
+  inset: auto auto 55px 0;
+  max-width: min(74vw, 35rem);
+}
+#story[data-chapter="comparison"] #cube-values {font-size:clamp(1.26rem, 2.7vw, 2.55rem)}
+#story[data-chapter="comparison"] #view-controls:not([hidden]) {
+  top:auto;
+  right:var(--gutter);
+  bottom:46px;
+}
+#story[data-chapter="comparison"] .story-city-anchor small {display:block}
+@media (min-width: 900px) {
+  #story[data-chapter="comparison"] .story-legend {
+    top: 18%;
+    width: 190px;
+    padding-top:6px;
+  }
+  #story[data-chapter="comparison"] [data-map-legend] > p {font-size:.66rem;line-height:1.35}
+  #story[data-chapter="comparison"] [data-map-legend] .key-cube {width:36px}
+}
+@media (max-width: 899px) {
+  #story[data-chapter="comparison"] .chapter-header {max-width:calc(100% - 2 * var(--gutter) - 18px)}
+  #story[data-chapter="comparison"] #chapter-lead {font-size:.73rem}
+  #story[data-chapter="comparison"] #story-controls .story-reading {bottom:100%}
+  #story[data-chapter="comparison"] #view-controls:not([hidden]) {bottom:auto;top:110px}
+  #story[data-chapter="comparison"] .story-city-anchor small {font-size:.55rem}
+}
+
+/* Shared control and measurement treatment for the exhibit. */
+.formation-toggle {
+  border:1px solid color-mix(in srgb,var(--rule),transparent 20%);
+  background:var(--paper);
+  padding:3px;
+}
+.formation-toggle button[data-formation]:not([hidden]) {padding:.28rem .65rem}
+.formation-toggle button[data-formation][aria-pressed="true"]:not([hidden]) {
+  background:#263b50;
+  box-shadow:inset 0 -2px var(--accent);
+}
+.stock-toggle:not([hidden]) {
+  gap:.5em;
+  margin-inline-start:.2em;
+  color:var(--muted);
+}
+.stock-toggle input {
+  appearance:none;
+  display:inline-grid;
+  place-content:center start;
+  width:33px;
+  height:18px;
+  margin:0;
+  flex:none;
+  border:1px solid var(--muted);
+  border-radius:20px;
+  background:var(--paper);
+  cursor:pointer;
+}
+.stock-toggle input::before {
+  content:"";
+  width:10px;height:10px;
+  border-radius:50%;
+  background:var(--muted);
+  transform:translateX(3px);
+  transition:transform 160ms ease;
+}
+.stock-toggle input:checked {background:#233a4f;border-color:var(--accent)}
+.stock-toggle input:checked::before {background:var(--accent);transform:translateX(18px)}
+#story[data-narrative] .story-inspector .story-notes {border-top-color:transparent}
+#story[data-narrative] #cube-values {
+  font-size:clamp(1.38rem,3vw,2.85rem);
+  white-space:normal;
+}
+#story[data-narrative] #water-basis {max-width:40ch}
+#story[data-narrative] #story-method summary {
+  color:var(--muted);
+  font-weight:500;
+  text-decoration:none;
+}
+#story[data-narrative] #story-method summary:is(:hover,:focus-visible) {color:var(--ink)}
+body[data-side-locked] #view-controls :is([data-narrative-camera],[data-narrative-reset],span) {display:none}
+#story[data-chapter="comparison"] #view-controls:not([hidden]) {align-items:center}
+#story #view-controls button.view-elevation[data-side-active],
+#glacier-map button.view-elevation[data-side-active] {
+  background:#263b50;
+  color:var(--ink);
+  border-color:var(--accent);
+}
+.water-colour-key {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:var(--ink);
+  font:.75rem var(--sans);
+}
+.water-colour-key::before {
+  content:"";
+  width:11px;height:11px;
+  background:var(--water-cube);
+  flex:none;
+}
+#glacier-map[data-map-mode="map"] .water-colour-key {display:none}
+.story-city-anchor {
+  color:var(--ink);
+  border-bottom:1px solid var(--water-cube);
+}
+#glacier-map .history-interval {position:relative}
+.history-interval summary {
+  cursor:pointer;
+  color:var(--accent);
+  padding:.32em .5em;
+  font:600 .72rem var(--sans);
+  white-space:nowrap;
+}
+.history-interval-panel {
+  position:absolute;
+  inset:auto 0 calc(100% + 12px) auto;
+  z-index:7;
+  width:min(356px,calc(100vw - 28px));
+  box-sizing:border-box;
+  max-height:min(56dvh,340px);
+  padding:14px;
+  border:1px solid var(--rule);
+  background:var(--paper);
+  overflow:auto;
+}
+.history-range-fields {display:flex;gap:12px}
+.history-range-fields label {display:grid;gap:4px;color:var(--muted);font-size:.74rem}
+.history-range-fields select {border-radius:2px;background:var(--field)}
+.history-interval-panel output {display:block;color:var(--ink);font:600 .94rem/1.35 var(--sans)}
+.history-interval-panel p {color:var(--muted);margin:.55em 0;font-size:.74rem}
+#glacier-map .map-time[data-show-interval] .map-coverage {
+  background:
+    linear-gradient(to right,transparent var(--interval-start),#557eab45 var(--interval-start),#557eab45 var(--interval-end),transparent var(--interval-end)),
+    linear-gradient(transparent calc(50% - .5px),var(--rule) calc(50% - .5px),var(--rule) calc(50% + .5px),transparent calc(50% + .5px));
+}
+@media (min-width:900px) {
+  #story[data-narrative]:not([data-chapter="comparison"]) .chapter-header {max-width:min(27%, 24rem)}
+  #story[data-narrative]:not([data-chapter="comparison"]) .chapter-header h2 {
+    font-size:clamp(30px,3.25vw,52px);
+  }
+  #story[data-narrative] #chapter-lead {font-size:clamp(.82rem,1.05vw,.98rem);line-height:1.45}
+  #story[data-narrative]:not([data-chapter="comparison"]) #story-controls .story-reading {
+    max-width:28%;
+  }
+  #story[data-narrative]:not([data-chapter="comparison"]) .story-composition {
+    right:calc(var(--gutter) + 195px);
+    bottom:205px;
+  }
+  #story[data-narrative]:not([data-chapter="comparison"]) #cube-stage {width:70%;margin-left:30%}
+  #story[data-narrative]:not([data-chapter="comparison"]) #view-controls:not([hidden]) {
+    right:calc(var(--gutter) + 195px);
+    bottom:205px;
+  }
+  #story[data-narrative]:not([data-chapter="comparison"]) .story-legend {width:169px;top:37%}
+  #story[data-narrative]:not([data-chapter="comparison"]) .story-legend .key-cube {width:36px}
+  #story[data-narrative] #cube-values {font-size:clamp(1.35rem,2.45vw,2.35rem)}
+  #story[data-chapter="comparison"] #view-controls span {display:none}
+}
+@media (max-width:820px) {
+  #story[data-narrative] #cube-values {font-size:clamp(1.25rem,5.5vw,1.65rem)}
+  #glacier-map .geographic-tools {flex-wrap:wrap}
+  #glacier-map .geographic-tools button:not([hidden]) {min-height:32px}
+  #glacier-map .map-time-heading h3 {font-size:.73rem}
+  #glacier-map .map-time-heading button:not([hidden]) {padding-inline:4px;font-size:.67rem}
+  #glacier-map .map-time-heading output {font-size:1rem}
+  .history-interval summary {font-size:.65rem;padding-inline:3px}
+  .history-interval-panel {right:-50px}
+}
+@media (max-width:360px) {
+  #glacier-map .map-time-heading {gap:2px}
+  #glacier-map .map-time-heading h3 {max-width:8ch}
+}
+
+
+@media (max-width:820px) {
+  #story[data-narrative] .chapter-header h2 {font-size:clamp(27px,7.1vw,40px)}
+  #story[data-narrative] #chapter-lead {max-width:43ch}
+  #story[data-narrative]:not([data-chapter="comparison"]) .story-composition {bottom:215px}
 }

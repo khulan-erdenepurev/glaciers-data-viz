@@ -7,16 +7,19 @@ body {background:var(--paper);color:var(--ink);font-family:var(--sans)}
 .skip-story,.continue-story,.opening-copy small,.workspace-links {font:500 10px/1.5 var(--mono);letter-spacing:.08em}
 .skip-story {padding:10px 0;border-bottom:1px solid var(--rule)}
 .continue-story {position:fixed;z-index:8;bottom:20px;left:var(--gutter);color:var(--ink);padding:6px 0}
-body:is([data-view="arena"],[data-view="explorer"],[data-view="glacier-map"]) :is(.continue-story,.chapter-nav){display:none}
+body:is([data-view="arena"],[data-view="explorer"],[data-view="glacier-map"]) .continue-story{display:none}
 body[data-view="glacier-map"] .skip-story {visibility:hidden}
-.chapter-nav {position:fixed;right:13px;top:50%;transform:translateY(-50%);width:auto;display:flex;flex-direction:column;gap:0;overflow:visible}
+.chapter-nav {position:fixed;z-index:20;right:13px;top:50%;transform:translateY(-50%);width:auto;display:flex;flex-direction:column;gap:0;overflow:visible}
 .chapter-nav::before {content:"";position:absolute;right:9px;inset-block:15px;width:1px;background:var(--rule)}
 .chapter-nav a,.chapter-nav a[aria-current],.chapter-nav .explorer-link {position:relative;width:43px;height:34px;padding:0;display:flex;align-items:center;background:transparent;box-shadow:none;color:var(--muted);font:10px var(--mono);text-decoration:none}
 .chapter-nav a::after {content:"";position:absolute;right:6px;width:7px;height:7px;border-radius:50%;background:var(--paper);border:1px solid var(--muted)}
 .chapter-nav a[aria-current]::after {background:var(--accent);border-color:var(--accent);outline:1px solid #50758a;outline-offset:3px}
 .chapter-nav a span {opacity:0}.chapter-nav a[aria-current] span {opacity:1;color:var(--accent)}
 .chapter-nav b {display:none;position:absolute;right:100%;background:var(--field);padding:6px;font-weight:400;white-space:nowrap}
-.chapter-nav a:is(:hover,:focus-visible) b {display:block}
+.chapter-nav a:focus-visible b {display:block}
+@media (hover:hover) and (pointer:fine) {
+  .chapter-nav a:hover b {display:block}
+}
 .opening-stop {height:100vh}
 #prologue {position:fixed;inset:var(--bar) 0 0;z-index:3;pointer-events:none}
 .relief-stage,.relief-stage canvas {position:absolute;inset:0;width:100%;height:100%}

@@ -1,3 +1,5 @@
+import { interpolateSlot } from './cube-layout.js';
+
 const column = ({ x, z }) => `${x}/${z}`;
 
 // Stock and winter share the same positive-side lattice. A capped column must
@@ -37,4 +39,13 @@ export function supportedCapSlots(body, stock, candidateSlots, count) {
     fullSupport.set(key, y + 1);
   }
   return cap;
+}
+
+// The same cell index and fill follow the cap from its stock support to zero.
+export function seasonalSlot(from, to, groundFrom, groundTo, layout, support) {
+  const cap = interpolateSlot(from, to, layout);
+  const base = ((from.base ?? 0) * (1 - layout) + (to.base ?? 0) * layout) * support;
+  const slot = support === 1 ? cap : interpolateSlot(interpolateSlot(groundFrom, groundTo, layout), cap, support);
+  slot.y -= base;
+  return { slot, base };
 }

@@ -11,15 +11,9 @@
       <a class="atlas-name" href="#opening"><span class="atlas-symbol" aria-hidden="true">◈</span> Glacier Atlas</a>
       <a class="skip-story" href="#glacier-map" data-atlas-link>Skip narration ↗</a>
       <nav class="chapter-nav" aria-label="Narrative progress">
-        <a href="#opening" aria-label="Opening"><span>01</span><b>Opening</b></a>
-        <a href="#aletsch" aria-label="Great Aletsch Glacier"><span>02</span><b>Great Aletsch Glacier</b></a>
-        <a href="#storage" aria-label="Stored water"><span>03</span><b>Stored water</b></a>
-        <a href="#human-scale" aria-label="Human scale"><span>04</span><b>Human scale</b></a>
-        <a href="#individual" aria-label="One resident"><span>05</span><b>One resident</b></a>
-        <a href="#city" aria-label="Zürich"><span>06</span><b>Zürich</b></a>
-        <a href="#switzerland" aria-label="Switzerland"><span>07</span><b>Switzerland</b></a>
-        <a href="#comparison" aria-label="Zürich vs. five glaciers"><span>08</span><b>Zürich vs. five glaciers</b></a>
-        <a href="#glacier-map" aria-label="Glacier Explorer"><span>09</span><b>Glacier Explorer</b></a>
+        <a href="#individual" aria-label="Scale of water"><span>01</span><b>Scale of water</b></a>
+        <a href="#comparison" aria-label="Switzerland vs. glaciers"><span>02</span><b>Switzerland vs. glaciers</b></a>
+        <a href="#glacier-map" aria-label="Glacier Explorer"><span>03</span><b>Glacier Explorer</b></a>
       </nav>
     </header>
     <section id="prologue" aria-label="Water stored in ice">
@@ -76,6 +70,7 @@
             <span>Drag to orbit · Shift-drag to pan</span>
             <button type="button" data-narrative-camera aria-pressed="false">Camera mode</button>
             <button type="button" data-narrative-reset>Reset camera</button>
+            <button class="view-elevation" type="button" data-side-view hidden>2D Side View</button>
           </div>
           <p id="cube-render-status" role="status"></p>
           <section id="explorer-readings" hidden aria-label="Seasonal observations">
@@ -88,7 +83,7 @@
                 <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
                 <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
               </div>
-              <label class="stock-toggle"><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
+              <label class="stock-toggle"><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
             </div>
             <div id="seasonal-legend" class="season-legend"></div>
             <p id="explorer-scale"></p>
@@ -115,18 +110,18 @@
               <p class="reading-label" id="water-reading-label"></p>
               <p class="primary-figure" id="cube-values" aria-live="polite"></p>
               <p class="reading-caption" id="water-basis"></p>
-              <p id="story-stock-reading" class="reading-caption" hidden></p>
             </section>
             <aside class="story-notes">
               <div class="story-legend cube-legend"><div id="cube-unit"></div><small id="unit-remainder"></small></div>
               <div id="story-formation" class="formation-toggle" role="group" aria-label="Cube formation"><button data-formation="mountain" aria-pressed="true">Mountain</button><button data-formation="tower" aria-pressed="false">Tower</button></div>
-              <label class="stock-toggle story-stock-toggle" hidden><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
+              <label class="stock-toggle story-stock-toggle" hidden><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
               <p id="cube-scale-note" aria-hidden="true"></p>
               <details id="story-method">
                 <summary>Data &amp; method</summary>
                 <div>
                   <p id="cube-accounting"></p>
                   <p id="water-definition" hidden><span id="water-provenance"></span> <a id="water-source">Water source</a></p>
+                  <p id="story-stock-reading" hidden></p>
                   <div id="story-comparison-details"></div>
                 </div>
               </details>
@@ -169,6 +164,7 @@
             <button type="button" data-map-mode="map" aria-pressed="true">Explore on map</button>
             <button type="button" data-map-mode="comparison" aria-pressed="false">Comparison</button>
           </div>
+          <button class="view-elevation" type="button" data-side-view>2D Side View</button>
           <button type="button" data-map-reset disabled>Reset camera</button>
           <button type="button" data-map-full aria-pressed="false">Full screen</button>
         </div>
@@ -179,7 +175,7 @@
           <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
           <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
         </div>
-          <label class="stock-toggle"><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
+          <label class="stock-toggle"><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
         </div>
         <div class="geographic-stage">
           <div class="geographic-labels"><svg aria-hidden="true"></svg></div>
@@ -230,6 +226,19 @@
           <div class="map-time-actions">
             <button data-restart type="button">Restart</button>
             <button data-play type="button">Play history</button>
+            <details class="history-interval">
+              <summary>Year range</summary>
+              <div class="history-interval-panel">
+                <div class="history-range-fields">
+                  <label>Start year <select data-range-start></select></label>
+                  <label>End year <select data-range-end></select></label>
+                </div>
+                <p data-range-group></p>
+                <output data-range-total aria-live="polite"></output>
+                <p data-range-coverage></p>
+                <p data-range-gaps></p>
+              </div>
+            </details>
           </div>
           <div class="map-year-reading"><output data-map-year></output><span class="map-reading"></span></div>
         </div>
@@ -255,7 +264,7 @@
                 <button type="button" data-formation="mountain" aria-pressed="true">Mountain</button>
                 <button type="button" data-formation="tower" aria-pressed="false">Tower</button>
               </div>
-            <label class="stock-toggle"><input type="checkbox" data-show-ice-stock checked> Show ice stock</label>
+            <label class="stock-toggle"><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
           </div>
           <div class="orbit-controls"><button type="button" id="arena-engage" aria-pressed="false">Explore in 3D</button> <button id="arena-reset-orbit" type="button">Reset view</button></div>
           <div class="arena-year" role="group" aria-label="Hydrological year">

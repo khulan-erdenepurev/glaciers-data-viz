@@ -13,9 +13,9 @@ import { estimateIceStock } from './ice-stock.js';
 
 const chapters = {
   individual: ['01 / Annual water use', 'One resident, one year.', 'Annual water use for one Zürich resident, estimated from the municipal daily rate.', 'Water used', 'Per 365-day year'],
-  city: ['02 / Zürich', 'A year of water in Zürich.', 'The municipal estimate combines the 2023 daily rate with the 2025 population.', 'Estimated water use', 'Zürich municipality · 2025 estimate'],
-  switzerland: ['03 / Switzerland', 'A year of water in Switzerland.', 'The water produced by Switzerland’s public drinking-water supply in 2024.', 'Public drinking-water production', 'Switzerland · 2024'],
-  comparison: ['04 / Water and ice', 'One city vs. five glaciers.', 'Zürich’s annual water use alongside five glaciers in 2024/25.', 'Combined annual net balance', 'Five glaciers · 2024/25'],
+  city: ['01 / Zürich', 'A year of water in Zürich', 'The municipal estimate combines the 2023 daily rate with the 2025 population.', 'Estimated water use', 'Zürich municipality · 2025 estimate'],
+  switzerland: ['01 / Switzerland', 'A year of water in Switzerland', 'Public drinking-water production in 2024.', 'Public drinking-water production', 'Switzerland · 2024'],
+  comparison: ['02 / Switzerland vs. glaciers', 'One country. Five glaciers.', 'Swiss public water supply in 2024 and five glacier balances for 2024/25.', 'Combined annual net balance', 'Five glaciers · 2024/25'],
 };
 
 export function mountWaterStory(zurich, observations, formationMode) {
@@ -39,7 +39,10 @@ export function mountWaterStory(zurich, observations, formationMode) {
   const comparisonRecords = observations.filter(row => row.year === 2025);
   const comparisonNet = comparisonRecords.reduce((sum, row) =>
     sum + (waterEquivalentVolume(row.annual, row.area) ?? 0), 0);
+  const nationalShare = new Intl.NumberFormat('en-CH', { style: 'percent', maximumFractionDigits: 1 })
+    .format(Math.abs(comparisonNet) / swissDrinkingWater.volumeM3);
   const comparisonStock = comparisonRecords.reduce((sum, row) => sum + (estimateIceStock(row)?.volume ?? 0), 0);
+  get('story-stock-reading').textContent = `Modelled ice stock · ${dualVolume(comparisonStock, { words: true })}. Stock is separate from seasonal changes.`;
 
   story.hidden = false;
   try {
@@ -57,7 +60,7 @@ export function mountWaterStory(zurich, observations, formationMode) {
   });
   bindFormationToggle(get('story-formation'), formationMode, () => {}, signal);
 
-  get('cube-unit').innerHTML = cubeLegend(waterEquivalentCubeUnit, 'Shared volume scale');
+  get('cube-unit').innerHTML = cubeLegend(waterEquivalentCubeUnit, 'Water use');
   const cellShare = (100 * volume / waterEquivalentCubeUnit).toFixed(6);
   const sourceNotes = {
     individual: [`A year for one Zürich resident is ${dualVolume(volume, { exact: true })}. The entire volume occupies one outlined cell.`,
@@ -66,8 +69,8 @@ export function mountWaterStory(zurich, observations, formationMode) {
       'This estimate multiplies the 2023 daily water-use indicator by 365 days and the 2025 municipal population.', zurichWater.source.url],
     switzerland: [`The reported national figure is ${dualVolume(swissDrinkingWater.volumeM3, { exact: true })}.`,
       swissDrinkingWater.scope, swissDrinkingWater.source],
-    comparison: [`Zürich used an estimated ${dualVolume(zurichWater.volumeM3, { exact: true })}. The observed net balance of the five glaciers was ${dualVolume(comparisonNet, { exact: true, signed: true })}.`,
-      'Modelled ice stock is a separate quantity from the observed seasonal changes. Annual net balance is the signed result of both seasons.', 'https://doi.org/10.18750/massbalance.2025.r2025'],
+    comparison: [`Swiss public supply produced ${dualVolume(swissDrinkingWater.volumeM3, { exact: true })} in ${swissDrinkingWater.year}. The five glaciers’ signed net balance was ${dualVolume(comparisonNet, { exact: true, signed: true })}. Its magnitude was ${nationalShare} of the public-supply volume.`,
+      `${swissDrinkingWater.scope} The comparison is between volumes. Glacier balances describe change in stored mass.`, swissDrinkingWater.source],
   };
 
   function syncScroll(next, progress) {
@@ -107,15 +110,12 @@ export function mountWaterStory(zurich, observations, formationMode) {
     const amount = pose.reading ?? comparisonNet * pose.seasonal;
     const figure = get('cube-values');
     if (figure.dataset.volume !== String(amount)) {
-      renderVolume(figure, amount, { signed: next === 'comparison' });
+      renderVolume(figure, amount, { signed: next === 'comparison', words: true });
       figure.dataset.volume = amount;
     }
     const stockReading = get('story-stock-reading');
     stockReading.hidden = next !== 'comparison';
-    if (!stockReading.hidden) {
-      const reading = `Modelled ice stock · ${dualVolume(comparisonStock * pose.stock)}`;
-      if (stockReading.textContent !== reading) stockReading.textContent = reading;
-    }
+    if (next === 'comparison') get('water-basis').textContent = pose.seasonal === 1 ? `Five glaciers · 2024/25 · ${nationalShare} of Swiss public supply by volume` : 'Five glaciers · 2024/25';
     story.style.setProperty('--outgoing', 1 - revealBetween(next === 'comparison' ? progress.handoff : progress.fraction, .55, 1));
     return pose;
   }

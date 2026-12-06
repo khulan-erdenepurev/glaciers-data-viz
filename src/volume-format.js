@@ -5,12 +5,18 @@ const compactFormats = [false, true].map(signed => new Intl.NumberFormat('en', {
   notation: 'compact', maximumFractionDigits: 2, signDisplay: signed ? 'exceptZero' : 'auto',
 }));
 
-export function volumeUnits(volume, { signed = false, exact = false } = {}) {
+export function volumeUnits(volume, { signed = false, exact = false, words = false } = {}) {
   if (!Number.isFinite(volume)) return ['Unavailable', ''];
   const primary = !exact && Math.abs(volume) >= 1e6 ? compactFormats[+signed] : formats[+signed];
   const litres = Number((volume * 1000).toFixed(3));
   const secondary = !exact && Math.abs(litres) >= 1e6 ? compactFormats[+signed] : formats[+signed];
-  return [primary.format(volume) + ' m³', secondary.format(litres) + ' litres'];
+  function format(formatter, amount) {
+    const result = formatter.format(amount);
+    if (!words) return result;
+    return result.replace(/([KMBT])$/, unit => ({ K: ' thousand', M: ' million', B: ' billion', T: ' trillion' })[unit])
+      .replace(/^-/, '−');
+  }
+  return [format(primary, volume) + ' m³', format(secondary, litres) + ' litres'];
 }
 
 export function dualVolume(volume, options) {

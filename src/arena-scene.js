@@ -1,9 +1,9 @@
 import { addCubeGrid, addPartialOutlines } from './grid-render.js';
 import { gridCubePose, gridMultiple } from './cube-grid.js';
-import { supportedCapSlots } from './glacier-formation.js';
+import { seasonalSlot, supportedCapSlots } from './glacier-formation.js';
 import { towerSide, waterCubeEdge as edge } from './measurement-scale.js';
 import { BoxGeometry, InstancedMesh, Object3D, OrthographicCamera, Plane, Scene, Vector3, WebGLRenderer } from 'three';
-import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, retargetPile, pileIsSettled } from './cube-layout.js';
+import { createPileSlots, createTowerSlots, advanceLayout, retargetPile, pileIsSettled } from './cube-layout.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { framingEnvelope, viewDirection, viewRight, viewUp } from './camera-framing.js';
 import { addSeasonLights, createSeasonMaterials, cubeFaceMaterials, stockFaces } from './season-materials.js';
@@ -29,7 +29,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
   const towerSlots = createTowerSlots(capacity);
   const mountainBounds = framingEnvelope(layoutSlots, capacity, edge);
   const towerBounds = framingEnvelope(towerSlots, capacity, edge);
-  let showIceStock = true;
+  let showIceStock = true, support = 1;
   let stockMesh, stockMountain, stockTower, stockMountainBounds, stockTowerBounds;
   let layout = 0, layoutTarget = 0;
   camera.position.copy(viewDirection).multiplyScalar(cameraDistance);
@@ -84,6 +84,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
   function draw(elapsed) {
     if (!hostWidth || !hostHeight) return false;
     layout = advanceLayout(layout, layoutTarget, elapsed, reducedMotion.matches);
+    support = advanceLayout(support, Number(showIceStock), elapsed, reducedMotion.matches);
     const mountain = stockMountainBounds ?? mountainBounds;
     const tower = stockTowerBounds ?? towerBounds;
     const width = mountain.radius + (tower.radius - mountain.radius) * layout;
@@ -133,7 +134,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
       moving ||= !pileIsSettled(pile.progress, pile.target) || Math.abs(pile.position - pile.destination) > 0.0001;
       const side = Number(pile.sign < 0);
       const isStock = pile.season === 2;
-      if (isStock && !showIceStock) continue;
+      if (isStock && (!showIceStock || support < .997)) continue;
       const mesh = isStock ? stockMesh : meshes[pile.season][side];
       const offset = gridMultiple((pile.position - .5) * columns * columnStep, edge);
       pile.progress.forEach((amount, index) => {
@@ -141,9 +142,11 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
         const slotIndex = pile.cells[index].slotIndex;
         const from = pile.mountain[slotIndex], to = pile.tower[slotIndex];
         if (!from || !to) return;
-        const slot = interpolateSlot(from, to, layout);
-        const base = ((from.base ?? 0) * (1 - layout) + (to.base ?? 0) * layout) * edge;
-        slot.y -= base / edge;
+        const capped = !isStock && pile.sign > 0;
+        const placement = seasonalSlot(from, to, capped ? layoutSlots[slotIndex] : from,
+          capped ? towerSlots[slotIndex] : to, layout, capped ? support : 1);
+        const { slot } = placement;
+        const base = placement.base * edge;
         const { fraction } = pile.cells[index];
         const { x, y, z, height: fill, cellY } = gridCubePose(slot, edge, pile.sign, fraction, amount);
         transform.position.set(x + offset, base + y, z);
@@ -166,7 +169,7 @@ export function createArenaScene(host, capacity, columnCount, stockCapacity) {
     renderer.domElement.dataset.view = [camera.position.x,camera.position.y,camera.position.z,camera.zoom].map(v=>v.toFixed(3)).join(',');
     partials.finish();
     renderer.render(scene, camera);
-    return moving;
+    return moving || support !== Number(showIceStock);
   }
 
   function tick(now) {

@@ -25,7 +25,7 @@ export function waterStoryPose(chapter, { accumulation, handoff }, resident, zur
   }
   const seasonal = revealBetween(fill, .48, 1);
   const exit = revealBetween(handoff, 0, 1);
-  return { reading: null, water: lerp(swissDrinkingWater.volumeM3, zurich, fill),
+  return { reading: null, water: swissDrinkingWater.volumeM3,
     fit: fill, frame: 'comparison', stock: revealBetween(fill, 0, .48), seasonal, exit };
 }
 
@@ -44,4 +44,22 @@ export function netHistory(records, selected, first, last) {
     const year = first + index;
     return { year, ...(sums.get(year) ?? { value: null, count: 0 }) };
   });
+}
+
+export function cumulativeNetBalance(history, from, to, groupSize) {
+  let total = null;
+  const missing = [], incomplete = [];
+  let covered = 0, observations = 0;
+  for (const { year, value, count } of history) {
+    if (year < from || year > to) continue;
+    if (value === null) {
+      missing.push(year);
+      continue;
+    }
+    total = (total ?? 0) + value;
+    covered++;
+    observations += count;
+    if (count < groupSize) incomplete.push(year);
+  }
+  return { total, covered, observations, missing, incomplete };
 }

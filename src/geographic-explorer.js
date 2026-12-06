@@ -1,4 +1,4 @@
-import { netHistory, swissDrinkingWater } from './atlas-story-data.js';
+import { cumulativeNetBalance, netHistory, swissDrinkingWater } from './atlas-story-data.js';
 import { measureCubes } from './cube-layout.js';
 import { connectInspection } from './inspection-leader.js';
 import { dualVolume, renderVolume } from './volume-format.js';
@@ -16,7 +16,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const data = createGeographicExplorerData(geography, observations);
   const cityVolume = story.zurich.volumeM3 ?? 0;
   data.zurich = { ...measureCubes(cityVolume, mapVolumePerCube, Infinity), volume: cityVolume };
-  data.swiss = measureCubes(swissDrinkingWater.volumeM3, mapVolumePerCube, Infinity);
+  data.swiss = { ...measureCubes(swissDrinkingWater.volumeM3, mapVolumePerCube, Infinity), volume: swissDrinkingWater.volumeM3 };
   data.waterCapacity = Math.max(data.zurich.slots, data.swiss.slots);
   const state = { year: defaultMapYear, selected: null, mode: defaultExplorerArrangement };
   root.dataset.mapMode = state.mode;
@@ -29,17 +29,35 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const get = selector => root.querySelector(selector);
   const stage = get('.geographic-stage');
   const stageParent = stage.parentElement;
+  const gestureHint = stage.querySelector('.map-gestures');
   const storyStage = document.querySelector('#cube-stage');
   const storyLegend = document.querySelector('.story-legend');
   const storyComposition = storyStage.parentElement;
+  const viewButtons = [...document.querySelectorAll('[data-side-view]')];
+  let sideView = false;
+  function applyView() {
+    const comparison = narrativeChapter === 'comparison';
+    for (const button of viewButtons) {
+      button.hidden = !root.contains(button) && !comparison;
+      button.toggleAttribute('data-side-active', sideView);
+      button.textContent = sideView ? '3D Perspective' : '2D Side View';
+    }
+    gestureHint.textContent = sideView
+      ? 'Locked side elevation · Switch to 3D Perspective to move the camera'
+      : 'Drag to orbit · Scroll to zoom · Shift-drag to pan';
+    document.body.toggleAttribute('data-side-locked', comparison && sideView);
+    if (comparison) story.camera?.activate(!sideView);
+    scene?.setSideView(sideView);
+  }
+
   const storyDetails = document.querySelector('#story-comparison-details');
   const overlay = get('.geographic-labels');
   const cityLabel = document.createElement('span');
   cityLabel.className = 'story-city-anchor';
-  cityLabel.textContent = 'Zürich';
+  cityLabel.textContent = 'Switzerland';
   const cityValue = document.createElement('small');
-  cityValue.textContent = dualVolume(cityVolume);
-  cityValue.dataset.shortVolume = dualVolume(cityVolume).split(' · ')[0];
+  cityValue.textContent = dualVolume(swissDrinkingWater.volumeM3, { words: true });
+  cityValue.dataset.shortVolume = dualVolume(swissDrinkingWater.volumeM3);
   cityLabel.append(cityValue);
   cityLabel.hidden = true;
   overlay.append(cityLabel);
@@ -51,6 +69,10 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const compactViewport = matchMedia('(max-width: 760px)');
   const controller = new AbortController();
   const { signal } = controller;
+  for (const button of viewButtons) button.addEventListener('click', () => {
+    sideView = !sideView;
+    applyView();
+  }, { signal });
   const year = get('input[type=range]');
   const play = get('[data-play]');
   const coverage = get('.map-coverage');
@@ -87,7 +109,11 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   function drawLabels(positions, width, height, revealed, waterLabel) {
     leaders.setAttribute('viewBox', `0 0 ${width} ${height}`);
     cityLabel.hidden = !waterLabel;
-    if (waterLabel) cityLabel.style.transform = `translate(${waterLabel.x}px, ${waterLabel.y + 12}px) translateX(-50%)`;
+    if (waterLabel) {
+      const margin = cityLabel.offsetWidth / 2 + 5;
+      const x = Math.min(width - margin, Math.max(margin, waterLabel.x));
+      cityLabel.style.transform = `translate(${x}px, ${waterLabel.y + 12}px) translateX(-50%)`;
+    }
     const occupied = [];
     const near = positions.toSorted((a, b) => Number(b.id === state.selected) - Number(a.id === state.selected)
       || (a.depth ?? 0) - (b.depth ?? 0));
@@ -179,8 +205,42 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   year.min = Math.min(...observations.map(item => item.year));
   year.max = Math.max(...observations.map(item => item.year));
   year.value = state.year;
+  let history;
+  const interval = get('.history-interval');
+  const startYear = get('[data-range-start]');
+  const endYear = get('[data-range-end]');
+  for (const select of [startYear, endYear]) {
+    for (let n = +year.min; n <= +year.max; n++) select.add(new Option(String(n), n));
+  }
+  startYear.value = Math.max(+year.min, +year.max - 9);
+  endYear.value = year.max;
+  function renderInterval() {
+    const start = +startYear.value, end = +endYear.value;
+    const groupSize = state.selected ? 1 : formations.length;
+    const { total, covered, observations: entries, missing, incomplete } = cumulativeNetBalance(history, start, end, groupSize);
+    const name = state.selected ? formations.find(item => item.id === state.selected).name : 'Five glaciers';
+    const begin = start - +year.min, count = +year.max - +year.min + 1;
+    coverage.style.setProperty('--interval-start', `${100 * begin / count}%`);
+    coverage.style.setProperty('--interval-end', `${100 * (end - +year.min + 1) / count}%`);
+    interval.closest('.map-time').toggleAttribute('data-show-interval', interval.open);
+    get('[data-range-group]').textContent = `${name} · end years ${start}–${end}`;
+    const quantity = total === null ? 'No observed balance' : total < 0 ? 'Observed net loss' : total > 0 ? 'Observed net gain' : 'Observed net balance';
+    get('[data-range-total]').textContent = total === null ? quantity : `${quantity} · ${dualVolume(total, { signed: true, words: true })}`;
+    get('[data-range-coverage]').textContent = `${covered} of ${end - start + 1} years observed · ${entries} of ${groupSize * (end - start + 1)} glacier-years.`;
+    get('[data-range-gaps]').textContent = [
+      missing.length ? `Unobserved: ${missing.join(', ')}.` : '',
+      incomplete.length ? `Partial group coverage: ${incomplete.join(', ')}.` : '',
+    ].filter(Boolean).join(' ');
+  }
+  for (const select of [startYear, endYear]) {
+    select.addEventListener('change', () => {
+      if (+startYear.value > +endYear.value) (select === startYear ? endYear : startYear).value = select.value;
+      renderInterval();
+    }, { signal });
+  }
+  interval.addEventListener('toggle', renderInterval, { signal });
   function drawNetHistory() {
-    const history = netHistory(observations, state.selected, +year.min, +year.max);
+    history = netHistory(observations, state.selected, +year.min, +year.max);
     const extent = Math.max(1, ...history.map(item => Math.abs(item.value ?? 0)));
     const bars = history.map(({ value, year, count }) => {
       const mark = document.createElement('i');
@@ -195,12 +255,13 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     get('#map-coverage-note').textContent = state.selected
       ? 'Selected glacier · gaps are unobserved'
       : 'Available glaciers summed · gaps are unobserved';
+    renderInterval();
   }
   drawNetHistory();
   get('[data-first]').textContent = year.min;
   get('[data-last]').textContent = year.max;
   const legend = get('[data-map-legend]');
-  mountSeasonLegend(legend);
+  mountSeasonLegend(legend, { showWater: true });
   const leader = connectInspection(stage, legend);
   const storyLeader = connectInspection(stage, legend, storyComposition);
   const renderInspection = bindComponentLegend(legend, component => {
@@ -343,6 +404,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       }, story.camera);
       scene.setFormation(formationMode.current, true);
       scene.setIceStock(formationMode.showIceStock);
+      scene.setSideView(sideView);
       scene.setMode(state.mode);
       scene.show(formations);
       if (state.selected) scene.focus(state.selected);
@@ -395,11 +457,13 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const storyRemainder = document.querySelector('#unit-remainder');
   let labelFill;
   let expandedStage = false;
-  function positionStage(exit) {
+  function positionStage(fit, handoff = 0) {
+    // Make room for the side formations ahead of the final camera framing.
+    const exit = 1 - (1 - fit) ** 3;
     if (!exit && !expandedStage) return false;
     expandedStage = exit > 0;
     stage.classList.toggle('stage-handoff', expandedStage);
-    storyComposition.closest('#story').style.setProperty('--story-interface', 1 - exit);
+    storyComposition.closest('#story').style.setProperty('--story-interface', 1 - handoff);
     if (!expandedStage) {
       for (const prop of ['inset', 'left', 'top', 'width', 'height']) stage.style.removeProperty(prop);
       return true;
@@ -433,6 +497,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       stop();
     }
     narrativeChapter = chapter;
+    if (changed) applyView();
     if (!chapter) {
       scene?.setVisible(false);
       if (changed) {
@@ -477,7 +542,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     start();
     if (!scene) document.querySelector('#cube-render-status').textContent = '3D rendering is unavailable. Read the values in Data & method.';
     scene?.setVisible(true);
-    const sizeChanged = positionStage(pose?.exit ?? 0);
+    const sizeChanged = positionStage(pose?.frame === 'comparison' ? pose.fit : 0, pose?.exit ?? 0);
     if (changed || sizeChanged) scene?.resize();
     if (pose) updateStoryLabels(pose);
     scene?.enter(active ? null : pose, active);

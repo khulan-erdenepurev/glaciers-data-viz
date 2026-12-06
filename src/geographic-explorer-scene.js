@@ -1,19 +1,19 @@
 import { addCubeGrid, addPartialOutlines } from './grid-render.js';
 import { gridCubePose, gridMultiple } from './cube-grid.js';
-import { supportedCapSlots } from './glacier-formation.js';
+import { seasonalSlot, supportedCapSlots } from './glacier-formation.js';
 import { projectAnchor } from './inspection-leader.js';
 import {
-  Color, Raycaster, Vector2, BoxGeometry, BufferGeometry, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
+  Color, Raycaster, Matrix4, BoxGeometry, BufferGeometry, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
   Object3D, OrthographicCamera, Path, Plane, Quaternion, Scene, Shape, ShapeGeometry, Vector3,
 } from 'three';
 import { chapterFrame, framingEnvelope, viewDirection } from './camera-framing.js';
 import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, measureCubes, pileIsSettled, retargetPile } from './cube-layout.js';
 import { defaultExplorerArrangement, mapCubePose, mapCubeSize, mapSlotIndex, mapVolumePerCube } from './geographic-explorer-data.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { cubeFaceMaterials, createSeasonMaterials, stockFaces } from './season-materials.js';
+import { cubeFaceMaterials, createSeasonMaterials, stockFaces, waterFaces } from './season-materials.js';
 
 const mapView = new Vector3(0.5, 7, 10).normalize();
-const rowView = new Vector3(.08, .58, 10).normalize();
+const rowView = new Vector3(.08, 1.25, 10).normalize();
 const cameraDistance = 360;
 
 const origin = new Vector3();
@@ -71,7 +71,15 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const stockGrid = addCubeGrid(scene, 449, 79);
   const mapGrids = Array.from({ length: data.glacierCount }, () => addCubeGrid(scene, 67, 67));
   const outlines = addPartialOutlines(scene);
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 1400);
+  // The orbit keeps a fixed distance and zooms through the projection.
+  // Bracket the exhibit to retain depth precision between adjacent cube faces.
+  const camera = new OrthographicCamera(-1, 1, 1, -1, cameraDistance / 4, cameraDistance * 2);
+  const displayCamera = new OrthographicCamera();
+  const perspective = new Matrix4();
+  const sideDirection = new Vector3(0, 0, 1);
+  const rayStart = new Vector3(), rayEnd = new Vector3();
+  let side = 0, sideRequested = false;
+  const sideActive = () => sideRequested && (!narrative || narrative.frame === 'comparison');
   camera.position.copy(mapView).multiplyScalar(cameraDistance);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -127,7 +135,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const renderMeshes = [...seasonalMeshes, stockMesh];
   for (const [index, mesh] of seasonalMeshes.entries()) mesh.userData.component = index < 2 ? 'winter' : 'summer';
   stockMesh.userData.component = 'stock';
-  const waterMaterials = cubeFaceMaterials();
+  const waterMaterials = cubeFaceMaterials(waterFaces);
   const waterSlots = createPileSlots(data.waterCapacity);
   const waterTower = createTowerSlots(data.waterCapacity);
   const waterMesh = new InstancedMesh(geometry, waterMaterials, data.waterCapacity);
@@ -141,7 +149,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   let selected = null;
   let mode = defaultExplorerArrangement, mixture = Number(defaultExplorerArrangement === 'comparison'), framing = 'reset';
   let inspection = null, spacing = 1;
-  let showIceStock = true;
+  let showIceStock = true, support = 1;
   const rowWidth = () => spacing * data.glacierCount / 2 + stackBounds.radius + mapCubeSize;
   const waterCounts = [1, data.zurich.slots, data.swiss.slots];
   const waterBounds = waterCounts.map(count => framingEnvelope(waterSlots, count, mapCubeSize));
@@ -158,15 +166,16 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
 
   // Reserve space for the interface without reducing the canvas itself.
   const workspaceViewport = () => width > 820
-    ? { right: 256, top: 105, bottom: 92 }
-    : { right: 0, top: 150, bottom: 172 };
+    ? { right: 245, top: 105, bottom: 95 }
+    : { right: 22, top: 150, bottom: 172 };
 
   function overviewZoom(view, aspect, workspace = 1) {
     const { right, top, bottom } = workspaceViewport();
     const horizontal = 1 - workspace * right / width;
     const vertical = Math.max(.44, 1 - workspace * (top + bottom) / height);
     if (view === 'comparison') {
-      return halfHeight / Math.max(rowWidth() / (aspect * horizontal * .91), (stackBounds.top * .61 + 1.05) / vertical);
+      const margin = width <= 820 ? .89 : .96;
+      return halfHeight / Math.max(rowWidth() / (aspect * horizontal * margin), (stackBounds.top * .61 + 1.05) / vertical);
     }
     return halfHeight / Math.max(mapHalfWidth / (aspect * horizontal * .89), (mapHalfDepth + stackBounds.top / 2) / vertical);
   }
@@ -221,9 +230,37 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     return settling || layout !== layoutTarget;
   }
 
+  function updateDisplayCamera() {
+    displayCamera.copy(camera);
+    direction.copy(camera.position).sub(controls.target);
+    const distance = direction.length();
+    direction.normalize();
+    if (side > 0) {
+      turn.setFromUnitVectors(direction, sideDirection);
+      direction.applyQuaternion(easedTurn.identity().slerp(turn, side));
+      displayCamera.position.copy(direction).multiplyScalar(distance).add(controls.target);
+      displayCamera.lookAt(controls.target);
+    }
+    displayCamera.updateMatrixWorld();
+    // Match the apparent scale at the orbit target. Blend clip-space projections
+    // continuously, ending on a true orthographic projection in the side view.
+    const ortho = camera.projectionMatrix.elements;
+    const scale = camera.near / distance;
+    const halfX = (camera.right - camera.left) / (2 * camera.zoom);
+    const halfY = (camera.top - camera.bottom) / (2 * camera.zoom);
+    const x = (camera.right + camera.left) / 2, y = (camera.top + camera.bottom) / 2;
+    perspective.makePerspective((x - halfX) * scale, (x + halfX) * scale,
+      (y + halfY) * scale, (y - halfY) * scale, camera.near, camera.far);
+    const target = displayCamera.projectionMatrix.elements;
+    for (let i = 0; i < target.length; i++) target[i] = ortho[i] * side + perspective.elements[i] / distance * (1 - side);
+    displayCamera.projectionMatrixInverse.copy(displayCamera.projectionMatrix).invert();
+  }
+
   function draw(elapsed) {
     if (!width || !height) return false;
     layout = advanceLayout(layout, layoutTarget, elapsed, reducedMotion.matches);
+    support = advanceLayout(support, Number(showIceStock), elapsed, reducedMotion.matches);
+    side = advanceLayout(side, Number(sideActive()), elapsed, reducedMotion.matches);
     stackBounds.radius = Math.max(mountainBounds.radius, stockMountainBounds.radius)
       + (Math.max(towerBounds.radius, stockTowerBounds.radius) - Math.max(mountainBounds.radius, stockMountainBounds.radius)) * layout;
     stackBounds.top = stockMountainBounds.top + mountainBounds.top
@@ -259,33 +296,32 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     });
     let moving = false;
     waterMesh.count = 0;
-    const waterVolume = narrative?.water ?? data.zurich.volume;
+    const waterVolume = narrative?.water ?? data.swiss.volume;
     const cityVisible = narrative ? 1 : Math.min(1, progress * 2);
     if (narrative) {
-      const { frame, fit, exit } = narrative;
+      const { frame, fit } = narrative;
       const aspect = width / height;
       const bounds = waterBounds.map(({ radius, top }, index) => ({
         radius: radius + (towerWaterBounds[index].radius - radius) * layout,
         top: top + (towerWaterBounds[index].top - top) * layout,
       }));
-      const waterFits = bounds.map(({ radius, top }) => Math.max((radius + .66) / aspect, top * .78 + .64));
-      waterFits[0] = chapterFrame(waterSlots, 1, mapCubeSize, aspect).halfHeight;
-      const comparisonFit = Math.max(rowWidth() / (.91 * aspect), stackBounds.top * .68 + 2);
-      const explorerFit = halfHeight / overviewZoom('comparison', aspect);
+      const waterFits = bounds.map(({ radius, top }) => Math.max((radius + .46) / aspect, top * .78 + .56));
+      waterFits[0] = chapterFrame(waterSlots, 1, mapCubeSize, aspect).halfHeight * .86;
+      const comparisonFit = halfHeight / overviewZoom('comparison', aspect);
       const comparing = frame === 'comparison';
       const [from, to] = (frame === 'individual' || frame === 'city') ? [waterFits[0], waterFits[1]]
         : frame === 'switzerland' ? [waterFits[1], waterFits[2]] : [waterFits[2], comparisonFit];
       const frameY = bounds.map(({ top }) => top * .29);
       frameY[0] = mapCubeSize / 2;
       const [startY, endY] = (frame === 'individual' || frame === 'city') ? [frameY[0], frameY[1]] :
-        frame === 'switzerland' ? [frameY[1], frameY[2]] : [frameY[2], stackBounds.top * .33];
+        frame === 'switzerland' ? [frameY[1], frameY[2]] : [frameY[2], stackBounds.top * .33 * support];
       controls.target.set(0, startY + (endY - startY) * fit, 0);
       direction.copy(viewDirection);
       if (comparing) direction.lerp(rowView, fit).normalize();
       camera.position.copy(direction).multiplyScalar(cameraDistance).add(controls.target);
       camera.lookAt(controls.target);
       const half = from * (to / from) ** fit;
-      camera.zoom = halfHeight / (half * (explorerFit / half) ** exit);
+      camera.zoom = halfHeight / half;
       interaction?.apply(camera, direction, controls.target, cameraDistance, half, width, height);
       waterCenter.set(comparing ? cityX * fit : 0, 0, 0);
       moving = layout !== layoutTarget;
@@ -294,7 +330,8 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       moving = controls.update() || moving || mixture !== goal || layout !== layoutTarget;
       waterCenter.set(cityX, 0, 0);
     }
-    projectViewport(narrative?.exit ?? 1);
+    projectViewport(narrative ? (narrative.frame === 'comparison' ? narrative.fit : 0) : 1);
+    updateDisplayCamera();
     if (cityVisible > 0) {
       const cells = measureCubes(waterVolume, mapVolumePerCube, Infinity);
       for (const material of waterMaterials) {
@@ -314,6 +351,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       }
       waterMesh.instanceMatrix.needsUpdate = true;
     }
+    moving ||= support !== Number(showIceStock);
     camera.updateMatrixWorld();
 
     renderMeshes.forEach(mesh => { mesh.count = 0; });
@@ -345,17 +383,20 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
         if (fraction <= 0) continue;
         const from = mountain[slotIndex], to = tower[slotIndex];
         if (!from || !to) continue;
-        const slot = interpolateSlot(from, to, layout);
-        const mount = ((from.base ?? 0) * (1 - layout) + (to.base ?? 0) * layout) * mapCubeSize;
-        slot.y -= mount / mapCubeSize;
-        const { x, y, z, height: fill, cellY } = mapCubePose(slot, sign, amount, fraction);
+        const capped = !stock && sign > 0;
+        const placement = seasonalSlot(from, to, capped ? slots[slotIndex] : from,
+          capped ? towerSlots[slotIndex] : to, layout, capped ? support : 1);
+        const { slot } = placement;
+        const mount = placement.base * mapCubeSize;
+        // Grow within the assigned cell so animated faces do not pass through occupied layers.
+        const { x, y, z, height: fill, cellY } = mapCubePose(slot, sign, 1, fraction * amount);
         const center = centers.get(glacier.id);
         transform.position.set(center.x + x, mount + y, center.z + z);
         transform.scale.set(mapCubeSize, fill, mapCubeSize);
-        if (stock && !showIceStock) continue;
+        if (stock && (!showIceStock || support < .997)) continue;
         if (fraction < 1 && amount > .998) outlines.push(center.x + x, mount + cellY, center.z + z, mapCubeSize);
         if (emphasizing && index % (stock ? 83 : 7) === 0) {
-          const point = projectAnchor(transform.position, camera, width, height);
+          const point = projectAnchor(transform.position, displayCamera, width, height);
           if (point && (!anchor || point.x > anchor.x)) anchor = point;
         }
         transform.updateMatrix();
@@ -380,17 +421,18 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     canvas.dataset.waterVolume = String(cityVisible ? waterVolume : 0);
     canvas.dataset.iceCubes = String(stockMesh.count);
     renderer.localClippingEnabled = true;
-    renderer.render(scene, camera);
+    canvas.dataset.projection = side === 1 ? 'side' : side === 0 ? 'perspective' : 'transition';
+    renderer.render(scene, displayCamera);
     const waterLabel = (!narrative || narrative.frame === 'comparison' && narrative.fit === 1) && cityVisible > .75 && waterMesh.count
-      ? projectAnchor(waterCenter, camera, width, height) : null;
+      ? projectAnchor(waterCenter, displayCamera, width, height) : null;
     drawLabels(formations.map(({ id }) => {
       projected.copy(centers.get(id));
       projected.y = tops.get(id) ?? 0;
-      projected.project(camera);
+      projected.project(displayCamera);
       return { id, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2, depth: projected.z };
     }), width, height, glaciersVisible, waterLabel);
     drawInspection(anchor);
-    return moving;
+    return moving || side !== Number(sideActive());
   }
 
   function tick(now) {
@@ -405,6 +447,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     frame = requestAnimationFrame(tick);
   }
   const unsubscribe = interaction?.subscribe(animate);
+  reducedMotion.addEventListener('change', animate);
 
   function show(items) {
     formations = items;
@@ -467,6 +510,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
 
   function dispose() {
     unsubscribe?.();
+    reducedMotion.removeEventListener('change', animate);
     observer.disconnect();
     controls.dispose();
     cancelAnimationFrame(frame);
@@ -488,15 +532,31 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   }
   function pick(event) {
     const rect = host.getBoundingClientRect();
-    picker.setFromCamera(new Vector2((event.clientX-rect.left)/rect.width*2-1, 1-(event.clientY-rect.top)/rect.height*2),camera);
+    const x = (event.clientX - rect.left) / rect.width * 2 - 1;
+    const y = 1 - (event.clientY - rect.top) / rect.height * 2;
+    rayStart.set(x, y, -1).unproject(displayCamera);
+    rayEnd.set(x, y, 1).unproject(displayCamera);
+    picker.set(rayStart, rayEnd.sub(rayStart).normalize());
     const hit = picker.intersectObjects(renderMeshes, false).find(({ object, point }) =>
       !object.material[0].clippingPlanes || object.material[0].clippingPlanes[0].distanceToPoint(point) >= -0.000001);
     return hit && { id: owners.get(hit.object)[hit.instanceId], component: hit.object.userData.component };
 
   }
+  function labelCamera() {
+    canvas.setAttribute('aria-label', sideRequested
+      ? 'Glacier formations in locked 2D side elevation.'
+      : 'Glacier formations in 3D. Drag to orbit, scroll to zoom, or use arrow keys to pan.');
+  }
+
   return {
     show, dispose, pick,
     inspect(part) { inspection = part; animate(); },
+    setSideView(value) {
+      sideRequested = value;
+      labelCamera();
+      controls.enabled = visible && !narrative && !sideRequested;
+      animate();
+    },
     setIceStock(visible) { showIceStock = visible; animate(); },
     setFormation(mode, immediate = false) {
       layoutTarget = Number(mode === 'tower');
@@ -514,7 +574,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
         canvas.style.height = '100%';
         canvas.removeAttribute('aria-hidden');
         canvas.tabIndex = 0;
-        canvas.setAttribute('aria-label', 'Glacier formations in 3D. Drag to orbit, scroll to zoom, or use arrow keys to pan.');
+        labelCamera();
         resize();
       } else {
         controls.enabled = false;
@@ -526,10 +586,10 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       const previousPose = narrative;
       if (pose && previousPose && Object.entries(pose).every(([key, value]) => value === previousPose[key])) return;
       narrative = pose;
-      controls.enabled = active;
+      controls.enabled = active && !sideRequested;
       if (active) {
         canvas.style.touchAction = 'none';
-        canvas.setAttribute('aria-label', 'Glacier formations in 3D. Drag to orbit, scroll to zoom, or use arrow keys to pan.');
+        labelCamera();
         canvas.tabIndex = 0;
       }
       if (previousPose && active) {

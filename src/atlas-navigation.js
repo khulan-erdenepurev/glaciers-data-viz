@@ -14,6 +14,12 @@ export function chapterProgress(tops, height) {
   return { index, fraction, accumulation, map: handoff ** 2 * (3 - 2 * handoff), handoff };
 }
 
+export function progressChapter(chapter) {
+  if (chapter === 'comparison') return 'comparison';
+  if (['glacier-map', 'explorer', 'arena'].includes(chapter)) return 'glacier-map';
+  return 'individual';
+}
+
 export function mountAtlasNavigation(story, updateMap) {
   const nav = document.querySelector('.chapter-nav');
   const links = [...nav.querySelectorAll('a')];
@@ -37,7 +43,7 @@ export function mountAtlasNavigation(story, updateMap) {
   }
 
   function centerCurrentLink() {
-    const link = links.find(link => link.hash === '#' + active);
+    const link = links.find(link => link.hash === '#' + progressChapter(active));
     if (link && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = link.offsetLeft - (nav.clientWidth - link.offsetWidth) / 2;
   }
 
@@ -86,12 +92,12 @@ export function mountAtlasNavigation(story, updateMap) {
       if (chapter !== 'explorer') updateMap(narrative || map ? chapter : null, pose);
     }
 
-    if (cameraActive) story.camera?.activate(true);
+    if (cameraActive) story.camera?.activate(!document.body.hasAttribute('data-side-locked'));
 
     if (chapter !== active) {
       active = chapter;
       links.forEach(link => {
-        if (link.hash === '#' + chapter) link.setAttribute('aria-current', 'step');
+        if (link.hash === '#' + progressChapter(chapter)) link.setAttribute('aria-current', 'step');
         else link.removeAttribute('aria-current');
       });
       centerCurrentLink();

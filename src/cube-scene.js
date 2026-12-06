@@ -1,7 +1,7 @@
 import { projectAnchor } from './inspection-leader.js';
 import { addCubeGrid, addPartialOutlines } from './grid-render.js';
 import { gridCubePose } from './cube-grid.js';
-import { supportedCapSlots } from './glacier-formation.js';
+import { seasonalSlot, supportedCapSlots } from './glacier-formation.js';
 import { mapSlotIndex } from './geographic-explorer-data.js';
 import { waterCubeEdge } from './measurement-scale.js';
 import {
@@ -82,7 +82,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
   }
   let stockDetail, stockMesh, stockSlots, stockTower, stockCount, seasonEncoding, capMountain, capTower;
   let inspection = null, drawInspection;
-  let showIceStock = true;
+  let showIceStock = true, support = 1;
   const picker = new Raycaster();
   const edge = waterCubeEdge;
   let unit;
@@ -169,6 +169,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
     const nextLayout = advanceLayout(layout, layoutTarget, elapsed, reducedMotion.matches);
     if (nextLayout !== layout) seasonalFit = undefined;
     layout = nextLayout;
+    support = advanceLayout(support, Number(showIceStock), elapsed, reducedMotion.matches);
     const desired = desiredFrame(aspect);
     cameraFrame = !cameraFrame || immediate || (scrollPose || comparisonPose || seasonalPose) || reducedMotion.matches
       ? desired : mixFrame(cameraFrame, desired, 1 - Math.exp(-elapsed / 180));
@@ -200,7 +201,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
     renderer.localClippingEnabled = Boolean(seasonal || seasonalPose);
     mesh.visible = !seasonal;
     for (const pile of seasonMeshes) pile.visible = Boolean(seasonal || seasonalPose);
-    if (stockMesh) stockMesh.visible = Boolean(stockDetail) && showIceStock;
+    if (stockMesh) stockMesh.visible = Boolean(stockDetail) && showIceStock && support >= .997;
     let inspectedAnchor;
     camera.updateMatrixWorld();
     function trackAnchor() {
@@ -269,9 +270,9 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
           const capped = encoding && sign > 0;
           const from = (capped ? capMountain : slots)[slotIndex], to = (capped ? capTower : towerSlots)[slotIndex];
           if (!from || !to) continue;
-          const mount = ((from.base ?? 0) * (1 - layout) + (to.base ?? 0) * layout) * size;
-          const slot = interpolateSlot(from, to, layout);
-          slot.y -= mount / size;
+          const placement = seasonalSlot(from, to, slots[slotIndex], towerSlots[slotIndex], layout, capped ? support : 1);
+          const { slot } = placement;
+          const mount = placement.base * size;
           const fraction = seasonCells[group][index] ?? 1;
           const { x, y, z, height: fill, cellY } = gridCubePose(slot, size, sign, fraction, amount);
           const offset = encoding ? 0 : Math.round(seasonalFit.offsets[group] / size) * size;
@@ -289,7 +290,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
 
     if (stockDetail) {
       const size = edge * edgeRatio;
-      for (let index = 0; index < stockCount && showIceStock; index++) {
+      for (let index = 0; index < stockCount && stockMesh.visible; index++) {
         const slot = interpolateSlot(stockSlots[index], stockTower[index], layout);
         const fraction = index < stockDetail.count ? 1 : stockDetail.fraction;
         const { x, y, z, height: fill, cellY } = gridCubePose(slot, size, 1, fraction);
@@ -300,7 +301,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
         if (fraction < 1) partials.push(x, cellY, z, size);
         if (inspection === 'stock' && index % 61 === 0) trackAnchor();
       }
-      stockMesh.count = showIceStock ? stockCount : 0;
+      stockMesh.count = stockMesh.visible ? stockCount : 0;
       stockMesh.instanceMatrix.needsUpdate = true;
       stockMesh.boundingSphere = null;
       for (const face of stockMesh.material) {
@@ -363,7 +364,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
     partials.finish();
     renderer.render(scene, camera);
     if (seasonal) drawInspection?.(inspectedAnchor);
-    return (layout !== layoutTarget) || Math.abs(Math.log(halfHeight / desired.halfHeight)) > 0.0001 || center.distanceTo(desired.center) > 0.001;
+    return (stockDetail && support !== Number(showIceStock)) || (layout !== layoutTarget) || Math.abs(Math.log(halfHeight / desired.halfHeight)) > 0.0001 || center.distanceTo(desired.center) > 0.001;
 
   }
 
@@ -577,7 +578,7 @@ export function createCubeScene(container, { comparisonLimit = maxCubesPerPile }
 
   resize();
   return {
-    setIceStock(visible) { showIceStock = visible; draw(); },
+    setIceStock(visible) { showIceStock = visible; if (stockDetail) animatePiles(); },
     setInteraction(value) {
       interaction = value;
       unsubscribe = value?.subscribe(() => draw());

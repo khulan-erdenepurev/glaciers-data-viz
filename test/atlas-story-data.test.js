@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { netHistory, swissDrinkingWater, waterStoryPose } from '../src/atlas-story-data.js';
+import { cumulativeNetBalance, netHistory, swissDrinkingWater, waterStoryPose } from '../src/atlas-story-data.js';
 import { measureCubes } from '../src/cube-layout.js';
 import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
 
@@ -20,9 +20,9 @@ test('the story model supplies the same exact water volume to the readout and cu
     }
   }
   assert.equal(pose('comparison', 0).water, pose('switzerland', 1).water);
-  assert.equal(pose('comparison', 1).water, zurich);
+  assert.equal(pose('comparison', 1).water, swissDrinkingWater.volumeM3);
   assert.equal(pose('comparison', .4).seasonal, 0);
-  assert.equal(pose('comparison', 1, 1).water, zurich);
+  assert.equal(pose('comparison', 1, 1).water, swissDrinkingWater.volumeM3);
   assert.equal(pose('comparison', 1, 1).stock, 1);
   assert.equal(pose('comparison', 1, 1).seasonal, 1);
   assert.equal(measureCubes(zurich, waterEquivalentCubeUnit).slots, 85);
@@ -52,4 +52,20 @@ test('net history preserves signed area-weighted values, zero and missing observ
     { year: 2024, value: null, count: 0 },
   ]);
   assert.deepEqual(netHistory(observations, 'b', 2022, 2023).map(item => item.value), [50_000, null]);
+});
+
+test('cumulative net balance sums signed observations and discloses interval coverage', () => {
+  const history = [
+    { year: 2019, value: 999, count: 2 },
+    { year: 2020, value: -150, count: 2 },
+    { year: 2021, value: null, count: 0 },
+    { year: 2022, value: 0, count: 1 },
+    { year: 2023, value: 50, count: 2 },
+  ];
+  assert.deepEqual(cumulativeNetBalance(history, 2020, 2023, 2), {
+    total: -100, covered: 3, observations: 5, missing: [2021], incomplete: [2022],
+  });
+  assert.equal(cumulativeNetBalance(history, 2021, 2021, 2).total, null);
+  assert.equal(cumulativeNetBalance(history, 2022, 2022, 1).total, 0);
+  assert.equal(cumulativeNetBalance(history, 2023, 2023, 2).total, 50);
 });
