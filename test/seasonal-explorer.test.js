@@ -33,12 +33,11 @@ test('all historical seasonal formations share a bounded cube unit and preserve 
 
 test('year selection preserves shared observations and picks only observed years across gaps', () => {
   assert.deepEqual(histories.map(rows => [rows[0].year, rows.at(-1).year, rows.length]), [
-    [1915, 2025, 111], [1997, 2025, 29], [1885, 2025, 44], [2005, 2025, 21], [2020, 2025, 6],
+    [1915, 2025, 111], [1956, 2025, 70], [1956, 2025, 70], [1967, 2025, 59], [1962, 2025, 64],
   ]);
   for (const rows of histories) assert.equal(nearestObservation(rows, 2020).year, 2020);
-  assert.equal(nearestObservation(histories[4], 1916).year, 2020);
-  assert.equal(nearestObservation(histories[2], 1958).year, 1909);
-  assert.equal(nearestObservation(histories[2], 1990).year, 2007);
+  assert.equal(nearestObservation(histories[4], 1916).year, 1962);
+  assert.equal(nearestObservation(histories[2], 1955).year, 1956);
   assert.equal(nearestObservation([], 2025), null);
 });
 

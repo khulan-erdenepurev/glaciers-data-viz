@@ -1,14 +1,8 @@
-import { waterEquivalentVolume } from './data.js';
+import { glaciers, waterEquivalentVolume } from './data.js';
 import { measureCubes } from './cube-layout.js';
 import { waterEquivalentCubeUnit } from './measurement-scale.js';
 
-export const arenaGlaciers = [
-  { id: 'B36-26', name: 'Grosser Aletschgletscher' },
-  { id: 'B43-03', name: 'Rhônegletscher' },
-  { id: 'B56-03', name: 'Findelengletscher' },
-  { id: 'A10g-05', name: 'Silvrettagletscher' },
-  { id: 'B45-04', name: 'Griesgletscher' },
-];
+export const arenaGlaciers = glaciers;
 
 export const arenaModes = {
   volume: { label: 'm³ w.e.' },

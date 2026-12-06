@@ -11,9 +11,9 @@ const source = read('massbalance_2025_r2025/massbalance_fixdate_2025_r2025.csv')
 const records = parseGlacierBalances(source);
 
 test('loads all selected observations and reconciles their seasonal balances', () => {
-  assert.equal(records.length, 211);
+  assert.equal(records.length, 374);
   assert.deepEqual(glaciers.map(({ id }) => records.filter(row => row.glacierId === id).length),
-    [111, 29, 44, 21, 6]);
+    [111, 70, 70, 59, 64]);
   for (const row of records) {
     assert.ok([row.winter, row.summer, row.annual, row.area].every(Number.isFinite));
     assert.equal(row.winter + row.summer, row.annual);
@@ -28,12 +28,12 @@ test('preserves Aletsch losses and gains with their exact magnitudes', () => {
   assert.equal(records.find(row => row.glacierId === 'B36-26' && row.year === 1916).annual, 771);
 });
 
-test('marks the Rhône gap without filling balances or adding observations', () => {
-  const timeline = observationTimeline(records.filter(row => row.glacierId === 'B43-03'));
-  assert.equal(timeline.filter(row => row.annual === undefined).length, 97);
-  assert.deepEqual(timeline.find(row => row.year === 1910), { year: 1910 });
-  assert.deepEqual(timeline.find(row => row.year === 2006), { year: 2006 });
-  assert.equal(timeline.find(row => row.year === 2007).annual, 56);
+test('marks a gap without filling balances or adding observations', () => {
+  const selection = records.filter(row => row.glacierId === 'B82-14' && row.year !== 1971);
+  const timeline = observationTimeline(selection);
+  assert.equal(timeline.filter(row => row.annual === undefined).length, 1);
+  assert.deepEqual(timeline.find(row => row.year === 1971), { year: 1971 });
+  assert.ok(Number.isFinite(timeline.find(row => row.year === 1972).annual));
 });
 
 test('preserves a blank balance in a row with an explicit zero and a comma in the attribution', () => {

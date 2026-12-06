@@ -255,14 +255,6 @@ a, .workspace-back { color: var(--accent); }
   align-content: start;
   gap: .5rem;
 }
-.map-time-heading h3 { font-size: clamp(16px, 2vw, 30px); }
-.map-time-actions button:not([hidden]) { border-radius: var(--radius); }
-.map-time-actions [data-play]:not([hidden]) { background: var(--accent); color: white; border-color: var(--accent); }
-.map-year-reading output { font: 400 clamp(1.1rem, 2.6vw, 2rem)/.95 var(--display); font-variant-numeric: tabular-nums; }
-.map-coverage { height: clamp(24px, 5.6vh, 56px); }
-.map-coverage i { background: #82aab7; }
-.map-coverage i[data-gap="true"] { background: #beced2; }
-.history-scale { margin-top: 3px; }
 details[open] > :not(summary) { animation: details-reveal var(--motion) ease-out both; }
 @keyframes details-reveal { from { opacity: 0; } to { opacity: 1; } }
 
@@ -295,10 +287,6 @@ details[open] > :not(summary) { animation: details-reveal var(--motion) ease-out
   .geographic-tools { margin: 0; font-size: .76rem; }
   .geographic-modes button:not([hidden]) { padding-inline: .65rem; }
   .map-time { bottom: 8px; height: auto; min-height: calc(var(--scene-bottom) - 16px); }
-  .map-time-heading { gap: 5px 8px; }
-  .map-time-heading h3 { flex-basis: 100%; }
-  .map-year-reading { flex: 1; }
-  .map-reading { font-size: .62rem; }
 }
 @media (max-height: 650px) and (max-width: 760px) {
   :root { --scene-top: 124px; --scene-bottom: 150px; }

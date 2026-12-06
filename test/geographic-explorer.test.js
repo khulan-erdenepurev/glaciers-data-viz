@@ -37,10 +37,10 @@ test('every historical positive layer sits on the modelled stock lattice in both
 test('all five inventory points are inside the Swiss outline and use the same LV95 scene transform', () => {
   const fixtures = {
     'B36-26': [2645545.94, 1150470.70],
-    'B83-03': [2589017.91, 1089946.19],
-    'B43-03': [2673741.80, 1165585.10],
-    'B56-03': [2634199.46, 1093255.72],
-    'B82-27': [2601422.71, 1089491.72],
+    'B52-29': [2635415.34, 1097375.92],
+    'B52-24': [2637447.08, 1094386.51],
+    'B82-14': [2596539.99, 1092716.41],
+    'B45-04': [2667666.12, 1142563.03],
   };
   assert.deepEqual(Object.keys(geography.locations).sort(), Object.keys(fixtures).sort());
   assert.deepEqual(lv95ToScene([2_670_000, 1_195_000]), { x: 1, y: 0, z: -1 });
@@ -61,7 +61,7 @@ test('2024/25 uses the selected GLAMOS observations and one exact encoding inclu
   assert.deepEqual(formations.map(({ id }) => id), glaciers.map(({ id }) => id));
   assert.deepEqual(formations[0].seasons.map(({ volume }) => volume), [82_104_937.5, -204_466_312.5]);
   assert.equal(formations[0].annual, -122_361_375);
-  assert.equal(formations[2].annual, -18_751_237.5);
+  assert.equal(formations[2].annual.toFixed(2), '-5915666.25');
   for (const formation of formations) {
     const row = observations.find(record => record.year === 2025 && record.glacierId === formation.id);
     assert.equal(formation.area, row.area);

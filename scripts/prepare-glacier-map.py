@@ -9,7 +9,7 @@ import shapefile
 from shapely import force_2d, from_wkb
 
 
-GLACIER_IDS = {"B36-26", "B83-03", "B43-03", "B56-03", "B82-27"}
+GLACIER_IDS = {"B36-26", "B52-29", "B52-24", "B82-14", "B45-04"}
 
 
 def outline(path):

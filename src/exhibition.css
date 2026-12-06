@@ -46,7 +46,7 @@ summary {cursor:pointer}
 #story-controls .primary-figure {font-weight:400}
 .workspace-links {display:inline-flex;gap:8px;margin-left:18px}
 :is(.formation-toggle,.geographic-modes,.map-time) {border-radius:2px}
-.formation-toggle button[aria-pressed=true]:not([hidden]),.geographic-modes button[aria-pressed=true]:not([hidden]),.map-time-actions [data-play]:not([hidden]),.story .story-explore,.geographic-labels button[aria-pressed=true]:not([hidden]),.arena-tools button[aria-pressed=true]:not([hidden]) {background:#255877;color:white}
+.formation-toggle button[aria-pressed=true]:not([hidden]),.geographic-modes button[aria-pressed=true]:not([hidden]),.story .story-explore,.geographic-labels button[aria-pressed=true]:not([hidden]),.arena-tools button[aria-pressed=true]:not([hidden]) {background:#255877;color:white}
 .geographic-labels button:not([hidden]) {color:var(--ink)}
 .arena {--quiet:var(--muted);--line:var(--rule)}
 .story[data-chapter=explorer] .story-composition,.arena .arena-plot,.geographic-stage {background:var(--field)}

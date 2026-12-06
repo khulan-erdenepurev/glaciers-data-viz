@@ -1,11 +1,11 @@
 import { csvParseRows } from 'd3';
 
 export const glaciers = [
-  { id: 'B36-26', name: 'Grosser Aletschgletscher' },
-  { id: 'B83-03', name: 'Glacier de Corbassière' },
-  { id: 'B43-03', name: 'Rhonegletscher' },
-  { id: 'B56-03', name: 'Findelgletscher' },
-  { id: 'B82-27', name: "Glacier d’Otemma" },
+  { id: 'B36-26', name: 'Grosser Aletschgletscher', shortName: 'Aletsch' },
+  { id: 'B52-29', name: 'Allalingletscher', shortName: 'Allalin' },
+  { id: 'B52-24', name: 'Schwarzberggletscher', shortName: 'Schwarzberg' },
+  { id: 'B82-14', name: 'Glacier du Giétro', shortName: 'Giétro' },
+  { id: 'B45-04', name: 'Griesgletscher', shortName: 'Gries' },
 ];
 
 function number(value, label) {

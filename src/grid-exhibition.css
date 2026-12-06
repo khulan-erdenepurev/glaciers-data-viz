@@ -148,47 +148,6 @@
 }
 
 #glacier-map {--scene-bottom:122px}
-#glacier-map .map-time {
-  inset: auto var(--gutter) 9px;
-  min-height: 0;
-  height: 105px;
-  padding: 6px 12px;
-  gap: 2px;
-}
-#glacier-map .map-time-heading h3 {font-size: clamp(.94rem, 2vw, 1.38rem)}
-#glacier-map .map-time-heading button {min-height: 28px; padding: 2px 8px}
-#glacier-map .map-year-reading output {font-size: clamp(1rem, 2vw, 1.4rem)}
-#glacier-map .map-coverage {
-  height: 33px;
-  align-items: start;
-  border: 0;
-  background: linear-gradient(transparent calc(50% - .5px),var(--rule) calc(50% - .5px),var(--rule) calc(50% + .5px),transparent calc(50% + .5px));
-}
-#glacier-map .map-coverage i {
-  position: relative;
-  top: 50%;
-  background: var(--ablation-cube);
-}
-#glacier-map .map-coverage i[data-sign="positive"] {
-  transform: translateY(-100%);
-  background: var(--ice-cube);
-}
-#glacier-map .map-coverage i[data-gap="true"] {
-  height: 1px !important;
-  transform: none;
-  background: var(--muted);
-}
-#glacier-map .history-control input {height: 15px}
-#glacier-map .history-scale {margin-top: 2px}
-@media(max-width:899px) {
-  #glacier-map {--scene-bottom: 149px}
-  #glacier-map .map-time {height: 110px; padding-inline: 7px}
-  #glacier-map .map-time-heading h3 {flex: 1 1 auto}
-  #glacier-map .map-year-reading {width: 100%;justify-content: space-between}
-  #glacier-map .map-coverage {height: 24px}
-  #glacier-map .history-scale {font-size: .58rem}
-}
-
 /* Screen 01's story layout also hosts the larger scales and comparison. */
 #individual { height: 260vh; }
 #city, #switzerland { height: 290vh; }

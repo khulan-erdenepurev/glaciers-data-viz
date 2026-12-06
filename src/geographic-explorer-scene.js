@@ -162,12 +162,15 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const owners = new Map(renderMeshes.map(mesh => [mesh, []]));
   let width = 0, height = 0;
   let frame, previous;
-  let visible = false;
+  let visible = false, timelineExpanded = false;
 
   // Reserve space for the interface without reducing the canvas itself.
-  const workspaceViewport = () => width > 820
-    ? { right: 245, top: 105, bottom: 95 }
-    : { right: 22, top: 150, bottom: 172 };
+  function workspaceViewport() {
+    const expanded = timelineExpanded && !narrative;
+    return width > 820
+      ? { right: 245, top: 105, bottom: expanded ? 200 : 95 }
+      : { right: 22, top: 150, bottom: expanded ? 218 : 186 };
+  }
 
   function overviewZoom(view, aspect, workspace = 1) {
     const { right, top, bottom } = workspaceViewport();
@@ -177,7 +180,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       const margin = width <= 820 ? .89 : .96;
       return halfHeight / Math.max(rowWidth() / (aspect * horizontal * margin), (stackBounds.top * .61 + 1.05) / vertical);
     }
-    return halfHeight / Math.max(mapHalfWidth / (aspect * horizontal * .89), (mapHalfDepth + stackBounds.top / 2) / vertical);
+    return halfHeight / Math.max(mapHalfWidth / (aspect * horizontal * .78), (mapHalfDepth + stackBounds.top / 2) / vertical);
   }
 
   function projectViewport(workspace) {
@@ -565,6 +568,11 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       animate();
     },
     resize,
+    setTimelineExpanded(value) {
+      timelineExpanded = value;
+      if (!interacted) framing = focused ? 'focus' : 'fit';
+      animate();
+    },
     setVisible(value) {
       if (visible === value) return;
       visible = value;

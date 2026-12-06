@@ -221,32 +221,59 @@
         </div>
       </div>
       <section class="map-time" aria-labelledby="map-history-title">
-        <div class="map-time-heading">
+        <div class="timeline-toolbar">
           <h3 id="map-history-title">Annual net balance</h3>
-          <div class="map-time-actions">
-            <button data-restart type="button">Restart</button>
-            <button data-play type="button">Play history</button>
-            <details class="history-interval">
-              <summary>Year range</summary>
-              <div class="history-interval-panel">
-                <div class="history-range-fields">
-                  <label>Start year <select data-range-start></select></label>
-                  <label>End year <select data-range-end></select></label>
-                </div>
-                <p data-range-group></p>
-                <output data-range-total aria-live="polite"></output>
-                <p data-range-coverage></p>
-                <p data-range-gaps></p>
-              </div>
-            </details>
+          <div class="timeline-mode" role="group" aria-label="Timeline mode">
+            <button type="button" data-history-mode="year" aria-pressed="true">Single year</button>
+            <button type="button" data-history-mode="interval" aria-pressed="false">Interval</button>
           </div>
-          <div class="map-year-reading"><output data-map-year></output><span class="map-reading"></span></div>
+          <div class="timeline-style" role="group" aria-label="Chart style">
+            <button type="button" data-history-style="bar" aria-pressed="true">Bars</button>
+            <button type="button" data-history-style="line" aria-pressed="false">Line</button>
+          </div>
+          <div class="timeline-actions">
+            <button type="button" data-history-expand aria-expanded="false">Expand</button>
+            <button type="button" data-history-archive aria-pressed="false">Full history</button>
+            <div data-history-playback>
+              <button data-restart type="button">Restart</button>
+              <button data-play type="button">Play</button>
+            </div>
+          </div>
         </div>
-        <div class="history-control">
-          <div class="map-coverage" aria-hidden="true"></div>
-          <input type="range" step="1" aria-label="Historical end year" aria-describedby="map-coverage-note">
-          <div class="history-scale"><span data-first></span><span id="map-coverage-note">Observed glacier volumes · gaps mark unavailable years</span><span data-last></span></div>
+        <div class="timeline-summary">
+          <span data-history-value></span>
+          <output data-map-year aria-label="Year shown in 3D"></output>
         </div>
+        <div class="timeline-plot">
+          <input class="visually-hidden" type="range" step="1" data-history-year aria-label="Historical end year" aria-describedby="history-key">
+          <input class="visually-hidden" type="range" step="1" data-history-start aria-label="Interval start year" aria-describedby="history-key" hidden>
+          <input class="visually-hidden" type="range" step="1" data-history-end aria-label="Interval end year" aria-describedby="history-key" hidden>
+          <span class="timeline-zero" aria-hidden="true">0</span>
+          <div class="timeline-track" aria-hidden="true">
+            <div class="timeline-band" hidden></div>
+            <div class="timeline-bars"></div>
+            <svg class="timeline-line" viewBox="0 0 100 100" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke"></path></svg>
+            <span class="timeline-tip" hidden></span>
+            <span class="timeline-playhead"></span>
+            <span class="timeline-handle" data-edge="start" hidden></span>
+            <span class="timeline-handle" data-edge="end" hidden></span>
+          </div>
+        </div>
+        <div class="timeline-footer">
+          <span data-first></span>
+          <details class="timeline-evidence">
+            <summary id="history-key">Coverage &amp; method</summary>
+            <div class="timeline-evidence-sheet">
+              <p data-history-coverage></p>
+              <p data-history-gaps></p>
+              <p>Values above and below zero show net gains and losses. Lines break where complete observations are unavailable. Hollow marks indicate incomplete group coverage. Blank years have no usable observations. A solid dot at zero is an observed zero.</p>
+              <p>Cumulative net change adds signed annual balances, so gains offset losses. It does not measure gross melt. GLAMOS specific balances are converted using the glacier area for each year.</p>
+              <a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date records, release 2025</a>
+            </div>
+          </details>
+          <span data-last></span>
+        </div>
+        <div class="timeline-resize" role="separator" aria-label="Timeline width" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
       </section>
     </section>
     <section id="arena" class="arena" aria-labelledby="arena-title" hidden>

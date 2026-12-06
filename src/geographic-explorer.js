@@ -1,4 +1,5 @@
-import { cumulativeNetBalance, netHistory, swissDrinkingWater } from './atlas-story-data.js';
+import { mountHistoryTimeline } from './history-timeline.js';
+import { swissDrinkingWater } from './atlas-story-data.js';
 import { measureCubes } from './cube-layout.js';
 import { connectInspection } from './inspection-leader.js';
 import { dualVolume, renderVolume } from './volume-format.js';
@@ -25,7 +26,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   let lastOutsideView;
   let workspaceYear = defaultMapYear;
   let formations = data.formationsFor(state.year);
-  let scene, timer;
+  let scene;
   const get = selector => root.querySelector(selector);
   const stage = get('.geographic-stage');
   const stageParent = stage.parentElement;
@@ -73,22 +74,17 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     sideView = !sideView;
     applyView();
   }, { signal });
-  const year = get('input[type=range]');
-  const play = get('[data-play]');
-  const coverage = get('.map-coverage');
-  const counts = new Map();
-  for (const { year, annual } of observations) {
-    if (annual !== null) counts.set(year, (counts.get(year) ?? 0) + 1);
-  }
+  const timeline = mountHistoryTimeline(get('.map-time'), observations, data.glacierCount, state.year,
+    setYear, open => scene?.setTimelineExpanded(open), signal);
 
-  const labels = new Map(formations.map(({ id, name }, index) => {
+  const labels = new Map(formations.map(({ id, name, shortName }, index) => {
     selector.add(new Option(name, id));
     const label = document.createElement('button');
     const title = document.createElement('span');
     const reading = document.createElement('small');
     const marker = document.createElement('span');
     title.textContent = name;
-    title.dataset.shortName = ['Aletsch', 'Corbassière', 'Rhône', 'Findelen', 'Otemma'][index];
+    title.dataset.shortName = shortName;
     marker.textContent = String(index + 1);
     marker.className = 'map-marker-number';
     marker.setAttribute('aria-hidden', 'true');
@@ -162,11 +158,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   }
 
   function renderReadings() {
-    const seasonYear = `${state.year - 1}/${String(state.year).slice(-2)}`;
-    get('[data-map-year]').textContent = seasonYear;
-    year.setAttribute('aria-valuetext', `${seasonYear}, ${counts.get(state.year) ?? 0} glacier${counts.get(state.year) === 1 ? '' : 's'} observed`);
-    coverage.style.setProperty('--playhead', (state.year - +year.min) / (+year.max - +year.min));
-    get('.map-reading').textContent = `${counts.get(state.year) ?? 0} of ${formations.length} glaciers observed`;
+    timeline.renderYear(state.year);
     get('tbody').replaceChildren(...formations.map(({ name, seasons, annual, area, stock }) => {
       const row = document.createElement('tr');
       const title = document.createElement('th');
@@ -202,64 +194,6 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     get('[data-map-area]').textContent = item.area === null ? 'Unavailable' : `${item.area} km²`;
   }
 
-  year.min = Math.min(...observations.map(item => item.year));
-  year.max = Math.max(...observations.map(item => item.year));
-  year.value = state.year;
-  let history;
-  const interval = get('.history-interval');
-  const startYear = get('[data-range-start]');
-  const endYear = get('[data-range-end]');
-  for (const select of [startYear, endYear]) {
-    for (let n = +year.min; n <= +year.max; n++) select.add(new Option(String(n), n));
-  }
-  startYear.value = Math.max(+year.min, +year.max - 9);
-  endYear.value = year.max;
-  function renderInterval() {
-    const start = +startYear.value, end = +endYear.value;
-    const groupSize = state.selected ? 1 : formations.length;
-    const { total, covered, observations: entries, missing, incomplete } = cumulativeNetBalance(history, start, end, groupSize);
-    const name = state.selected ? formations.find(item => item.id === state.selected).name : 'Five glaciers';
-    const begin = start - +year.min, count = +year.max - +year.min + 1;
-    coverage.style.setProperty('--interval-start', `${100 * begin / count}%`);
-    coverage.style.setProperty('--interval-end', `${100 * (end - +year.min + 1) / count}%`);
-    interval.closest('.map-time').toggleAttribute('data-show-interval', interval.open);
-    get('[data-range-group]').textContent = `${name} · end years ${start}–${end}`;
-    const quantity = total === null ? 'No observed balance' : total < 0 ? 'Observed net loss' : total > 0 ? 'Observed net gain' : 'Observed net balance';
-    get('[data-range-total]').textContent = total === null ? quantity : `${quantity} · ${dualVolume(total, { signed: true, words: true })}`;
-    get('[data-range-coverage]').textContent = `${covered} of ${end - start + 1} years observed · ${entries} of ${groupSize * (end - start + 1)} glacier-years.`;
-    get('[data-range-gaps]').textContent = [
-      missing.length ? `Unobserved: ${missing.join(', ')}.` : '',
-      incomplete.length ? `Partial group coverage: ${incomplete.join(', ')}.` : '',
-    ].filter(Boolean).join(' ');
-  }
-  for (const select of [startYear, endYear]) {
-    select.addEventListener('change', () => {
-      if (+startYear.value > +endYear.value) (select === startYear ? endYear : startYear).value = select.value;
-      renderInterval();
-    }, { signal });
-  }
-  interval.addEventListener('toggle', renderInterval, { signal });
-  function drawNetHistory() {
-    history = netHistory(observations, state.selected, +year.min, +year.max);
-    const extent = Math.max(1, ...history.map(item => Math.abs(item.value ?? 0)));
-    const bars = history.map(({ value, year, count }) => {
-      const mark = document.createElement('i');
-      const range = value === null ? 0 : Math.max(3, Math.abs(value) / extent * 46);
-      mark.style.height = range + '%';
-      mark.dataset.gap = String(value === null);
-      mark.dataset.sign = value >= 0 ? 'positive' : 'negative';
-      mark.title = `${year} · ${value === null ? 'No observation' : dualVolume(value, { signed: true })} · ${count} observed`;
-      return mark;
-    });
-    coverage.replaceChildren(...bars);
-    get('#map-coverage-note').textContent = state.selected
-      ? 'Selected glacier · gaps are unobserved'
-      : 'Available glaciers summed · gaps are unobserved';
-    renderInterval();
-  }
-  drawNetHistory();
-  get('[data-first]').textContent = year.min;
-  get('[data-last]').textContent = year.max;
   const legend = get('[data-map-legend]');
   mountSeasonLegend(legend, { showWater: true });
   const leader = connectInspection(stage, legend);
@@ -284,15 +218,9 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     bindIceStockToggle(area, formationMode, visible => scene?.setIceStock(visible), signal);
   }
 
-  function stop() {
-    clearInterval(timer);
-    timer = undefined;
-    play.textContent = 'Play history';
-  }
-  function setYear(value) {
-    const next = Math.max(+year.min, Math.min(+year.max, Number(value)));
+  function setYear(next) {
     if (state.year === next) return;
-    year.value = state.year = next;
+    state.year = next;
     formations = data.formationsFor(state.year);
     scene?.show(formations);
     renderReadings();
@@ -303,7 +231,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     if (pinned && state.selected) pinned.id = state.selected;
     scene?.focus(state.selected);
     if (state.selected) inspector.open = !compactViewport.matches;
-    drawNetHistory();
+    timeline.selectGlacier(state.selected, formations.find(item => item.id === state.selected)?.name);
     renderReadings();
   }
   for (const link of root.querySelectorAll('[data-seasonal-detail], [data-arena-detail]')) {
@@ -335,36 +263,6 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     }, { signal });
   }
 
-  year.addEventListener('input', () => {
-    stop();
-    setYear(year.value);
-  }, { signal });
-  coverage.addEventListener('click', event => {
-    const rect = coverage.getBoundingClientRect();
-    const years = +year.max - +year.min + 1;
-    stop();
-    setYear(+year.min + Math.floor((event.clientX - rect.left) / rect.width * years));
-  }, { signal });
-  get('.history-control').addEventListener('wheel', event => {
-    if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
-    event.preventDefault();
-    stop();
-    setYear(state.year + Math.sign(event.deltaX));
-  }, { passive: false, signal });
-  get('[data-restart]').addEventListener('click', () => {
-    stop();
-    setYear(year.min);
-  }, { signal });
-  play.addEventListener('click', () => {
-    if (timer) return stop();
-    if (state.year === +year.max) setYear(year.min);
-    play.textContent = 'Pause';
-    timer = setInterval(() => {
-      setYear(state.year + 1);
-      if (state.year >= +year.max) stop();
-    }, 600);
-  }, { signal });
-
   const full = get('[data-map-full]');
   function fullscreen(active) {
     root.classList.toggle('full-map', active);
@@ -386,7 +284,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   }, { signal });
   document.addEventListener('atlaschapter', event => {
     if (event.detail !== 'glacier-map') {
-      stop();
+      timeline.stop();
       exitFullscreen();
     }
   }, { signal });
@@ -448,7 +346,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   }
 
   if (import.meta.hot) import.meta.hot.dispose(() => {
-    stop();
+    timeline.stop();
     controller.abort();
     scene?.dispose();
   });
@@ -494,7 +392,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     const changed = narrativeChapter !== chapter;
     if (changed && narrativeChapter === 'glacier-map') {
       workspaceYear = state.year;
-      stop();
+      timeline.stop();
     }
     narrativeChapter = chapter;
     if (changed) applyView();

@@ -1,0 +1,327 @@
+import { line } from 'd3';
+import { cumulativeNetBalance, netHistory } from './atlas-story-data.js';
+import { dualVolume } from './volume-format.js';
+
+const season = year => `${year - 1}/${String(year).slice(-2)}`;
+const reading = value => dualVolume(value, { signed: true, words: true });
+const exact = value => dualVolume(value, { signed: true, exact: true });
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export function annualBalancePath(history, groupSize, extent) {
+  return line()
+    .defined(entry => entry.count === groupSize && entry.value !== null)
+    .x((_, index) => 100 * (index + .5) / history.length)
+    .y(entry => 50 - 46 * entry.value / extent)(history);
+}
+
+function yearSpans(years) {
+  const spans = [];
+  for (const year of years) {
+    const previous = spans.at(-1);
+    if (previous?.[1] === year - 1) previous[1] = year;
+    else spans.push([year, year]);
+  }
+  return spans.map(([start, end]) => start === end ? String(start) : `${start}–${end}`).join(', ');
+}
+
+export function mountHistoryTimeline(root, records, glacierCount, initialYear, selectYear, setExpanded, signal) {
+  const get = selector => root.querySelector(selector);
+  const track = get('.timeline-track');
+  const bars = get('.timeline-bars');
+  const path = get('.timeline-line path');
+  const tooltip = get('.timeline-tip');
+  const expand = get('[data-history-expand]');
+  const grip = get('.timeline-resize');
+  const summary = get('[data-history-value]');
+  const coverage = get('[data-history-coverage]');
+  const gaps = get('[data-history-gaps]');
+  const shownYear = get('[data-map-year]');
+  const yearInput = get('[data-history-year]');
+  const startInput = get('[data-history-start]');
+  const endInput = get('[data-history-end]');
+  const play = get('[data-play]');
+  const archive = get('[data-history-archive]');
+  const fullStart = Math.min(...records.map(row => row.year));
+  const last = Math.max(...records.map(row => row.year));
+  const sharedStart = clamp(1967, fullStart, last);
+  let first = sharedStart, current = initialYear, start = first, end = last;
+  let mode = 'year', selected, name = 'Five glaciers', groupSize = glacierCount;
+  let history, timer, drag, preview, focusedInput, sizing;
+  const options = { signal };
+
+  const position = year => (year - first + .5) / (last - first + 1) * 100;
+  const at = year => history[year - first];
+  const describeYear = year => {
+    const entry = at(year);
+    if (!entry?.count) return `${season(year)} · No observation`;
+    if (entry.count !== groupSize) return `${season(year)} · ${entry.count}/${groupSize} glaciers · Partial coverage`;
+    return `${season(year)} · ${exact(entry.value)}`;
+  };
+
+  function drawChart() {
+    history = netHistory(records, selected, first, last);
+    const extent = Math.max(1, ...history.map(({ value, count }) => count === groupSize ? Math.abs(value) : 0));
+    path.setAttribute('d', annualBalancePath(history, groupSize, extent) ?? '');
+    bars.replaceChildren(...history.map(entry => {
+      const mark = document.createElement('i');
+      const { count, value } = entry;
+      mark.dataset.type = count === 0 ? 'gap' : count < groupSize ? 'partial' : value === 0 ? 'zero' : value > 0 ? 'gain' : 'loss';
+      if (mark.dataset.type === 'gain' || mark.dataset.type === 'loss') {
+        mark.style.setProperty('--bar-height', `${46 * Math.abs(value) / extent}%`);
+        mark.style.setProperty('--point-y', `${50 - 46 * value / extent}%`);
+      }
+      return mark;
+    }));
+    get('[data-first]').textContent = first;
+    get('[data-last]').textContent = last;
+    for (const input of [yearInput, startInput, endInput]) {
+      input.min = first;
+      input.max = last;
+    }
+    render();
+  }
+
+  function render() {
+    shownYear.textContent = mode === 'interval' ? `3D · ${season(current)}` : season(current);
+    yearInput.value = current;
+    startInput.max = end;
+    endInput.min = start;
+    startInput.value = start;
+    endInput.value = end;
+    for (const [input, year] of [[yearInput, current], [startInput, start], [endInput, end]]) {
+      input.setAttribute('aria-valuetext', describeYear(year));
+    }
+    track.classList.toggle('has-preview', preview !== undefined && preview !== current);
+    track.style.setProperty('--preview', `${position(preview ?? current)}%`);
+    track.style.setProperty('--active', `${position(current)}%`);
+    track.style.setProperty('--start', `${position(start)}%`);
+    track.style.setProperty('--end', `${position(end)}%`);
+
+    const focusYear = focusedInput === startInput ? start : focusedInput === endInput ? end : current;
+    const tipYear = preview ?? (focusedInput ? focusYear : undefined);
+    tooltip.hidden = tipYear === undefined;
+    if (tipYear !== undefined) {
+      tooltip.textContent = describeYear(tipYear);
+      track.style.setProperty('--tip-x', `${position(tipYear)}%`);
+    }
+
+    if (mode === 'year') {
+      const year = current;
+      const entry = at(year);
+      const count = entry?.count ?? 0;
+      const value = count === groupSize ? reading(entry.value) : count ? `Partial · ${count}/${groupSize} glaciers` : 'No observation';
+      summary.textContent = `${name} · ${value}`;
+      summary.title = describeYear(year);
+      coverage.textContent = `${name} · ${describeYear(year)}`;
+      gaps.textContent = groupSize > 1 ? 'A group bar requires observations for all five glaciers in the same year.' : '';
+      return;
+    }
+
+    const { total, covered, complete, observations, missing, incomplete } = cumulativeNetBalance(history, start, end, groupSize);
+    const period = start === end ? season(start) : `${season(start)}–${season(end)}`;
+    const length = end - start + 1;
+    const net = total === null ? 'No complete observations' : `Net ${total < 0 ? 'loss' : total > 0 ? 'gain' : 'change'} ${reading(total)}`;
+    summary.textContent = `${period} · ${net} · ${complete}/${length} years used`;
+    summary.title = total === null ? 'No complete observations' : exact(total);
+    coverage.textContent = `${name} · ${period}. ${covered} of ${length} years observed (${observations} usable glacier records). ${complete} complete ${complete === 1 ? 'year' : 'years'} used.${total === null ? '' : ` Exact net change ${exact(total)}.`}`;
+    gaps.textContent = [
+      missing.length ? `Missing end years ${yearSpans(missing)}.` : 'No fully missing years.',
+      incomplete.length ? `Partial end years excluded ${yearSpans(incomplete)}.` : '',
+    ].filter(Boolean).join(' ');
+  }
+
+  function stop() {
+    clearInterval(timer);
+    timer = undefined;
+    play.textContent = 'Play';
+  }
+
+  function changeYear(year) {
+    preview = undefined;
+    selectYear(clamp(year, first, last));
+    render();
+  }
+
+  function changeEdge(edge, year) {
+    if (edge === 'start') start = clamp(year, first, end);
+    else end = clamp(year, start, last);
+    render();
+  }
+
+  for (const button of root.querySelectorAll('[data-history-mode]')) {
+    button.addEventListener('click', () => {
+      mode = root.dataset.mode = button.dataset.historyMode;
+      preview = focusedInput = undefined;
+      if (mode === 'interval') stop();
+      for (const option of root.querySelectorAll('[data-history-mode]')) {
+        option.setAttribute('aria-pressed', String(option === button));
+      }
+      yearInput.hidden = get('[data-history-playback]').hidden = mode === 'interval';
+      for (const item of [startInput, endInput, get('.timeline-band'), ...root.querySelectorAll('.timeline-handle')]) {
+        item.hidden = mode !== 'interval';
+      }
+      render();
+    }, options);
+  }
+
+  const styles = [...root.querySelectorAll('[data-history-style]')];
+  for (const button of styles) {
+    button.addEventListener('click', () => {
+      root.dataset.style = button.dataset.historyStyle;
+      for (const option of styles) option.setAttribute('aria-pressed', String(option === button));
+    }, options);
+  }
+
+  const minimumWidth = 640;
+  function maximumWidth() {
+    const parent = root.parentElement.getBoundingClientRect();
+    return parent.width - 2 * (root.getBoundingClientRect().left - parent.left);
+  }
+
+  function updateWidth(value) {
+    const maximum = maximumWidth();
+    const minimum = Math.min(minimumWidth, maximum);
+    const width = clamp(value, minimum, maximum);
+    root.style.setProperty('--history-width', `${width}px`);
+    grip.setAttribute('aria-valuenow', String(Math.round(100 * (width - minimum) / (maximum - minimum || 1))));
+    grip.setAttribute('aria-valuetext', `${Math.round(width)} pixels`);
+  }
+
+  function syncWidth() {
+    if (!root.hasAttribute('data-expanded') && root.getBoundingClientRect().width) {
+      const width = root.getBoundingClientRect().width;
+      const max = maximumWidth(), min = Math.min(minimumWidth, max);
+      grip.setAttribute('aria-valuenow', String(Math.round(100 * (width - min) / (max - min || 1))));
+      grip.setAttribute('aria-valuetext', `${Math.round(width)} pixels`);
+    }
+  }
+
+  expand.addEventListener('click', () => {
+    const open = root.toggleAttribute('data-expanded');
+    expand.setAttribute('aria-expanded', String(open));
+    expand.textContent = open ? 'Collapse' : 'Expand';
+    setExpanded(open);
+    syncWidth();
+  }, options);
+  grip.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    sizing = { id: event.pointerId, x: event.clientX, width: root.getBoundingClientRect().width };
+    grip.setPointerCapture(event.pointerId);
+    root.setAttribute('data-resizing', '');
+  }, options);
+  grip.addEventListener('pointermove', event => {
+    if (sizing?.id === event.pointerId) updateWidth(sizing.width + event.clientX - sizing.x);
+  }, options);
+  grip.addEventListener('lostpointercapture', () => {
+    sizing = undefined;
+    root.removeAttribute('data-resizing');
+  }, options);
+  grip.addEventListener('keydown', event => {
+    const width = root.getBoundingClientRect().width;
+    const sizes = { ArrowLeft: width - 32, ArrowRight: width + 32, Home: minimumWidth, End: maximumWidth() };
+    if (!Object.hasOwn(sizes, event.key)) return;
+    event.preventDefault();
+    updateWidth(sizes[event.key]);
+  }, options);
+  window.addEventListener('resize', syncWidth, options);
+  grip.addEventListener('focus', syncWidth, options);
+
+  archive.addEventListener('click', () => {
+    const expanded = archive.getAttribute('aria-pressed') === 'true';
+    stop();
+    archive.setAttribute('aria-pressed', String(!expanded));
+    first = expanded ? sharedStart : fullStart;
+    start = Math.max(first, start);
+    end = Math.max(first, end);
+    if (current < first) selectYear(first);
+    preview = undefined;
+    drawChart();
+  }, options);
+
+  for (const input of [yearInput, startInput, endInput]) {
+    input.addEventListener('focus', () => {
+      if (input.matches(':focus-visible') && !drag) focusedInput = input;
+      render();
+    }, options);
+    input.addEventListener('keydown', () => {
+      focusedInput = input;
+      preview = undefined;
+      render();
+    }, options);
+    input.addEventListener('blur', () => { focusedInput = undefined; render(); }, options);
+  }
+
+  yearInput.addEventListener('input', () => { stop(); changeYear(+yearInput.value); }, options);
+  startInput.addEventListener('input', () => changeEdge('start', +startInput.value), options);
+  endInput.addEventListener('input', () => changeEdge('end', +endInput.value), options);
+
+  function pointerYear(event) {
+    const { left, width } = track.getBoundingClientRect();
+    return clamp(first + Math.floor((event.clientX - left) / width * (last - first + 1)), first, last);
+  }
+  track.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    const year = pointerYear(event);
+    const edge = event.target.dataset.edge || (Math.abs(year - start) <= Math.abs(year - end) ? 'start' : 'end');
+    drag = { id: event.pointerId, edge, collapsed: start === end && year === start };
+    track.setPointerCapture(event.pointerId);
+    if (mode === 'year') {
+      stop();
+      yearInput.focus({ preventScroll: true });
+      changeYear(year);
+    } else {
+      (edge === 'start' ? startInput : endInput).focus({ preventScroll: true });
+      changeEdge(edge, year);
+    }
+  }, options);
+  track.addEventListener('pointermove', event => {
+    const year = pointerYear(event);
+    if (drag?.id === event.pointerId) {
+      if (mode === 'year') changeYear(year);
+      else {
+        if (drag.collapsed && year !== start) {
+          drag.edge = year < start ? 'start' : 'end';
+          drag.collapsed = false;
+          (drag.edge === 'start' ? startInput : endInput).focus({ preventScroll: true });
+        }
+        changeEdge(drag.edge, year);
+      }
+    } else if (event.pointerType === 'mouse' && preview !== year) {
+      preview = year;
+      render();
+    }
+  }, options);
+  track.addEventListener('pointerleave', () => { preview = undefined; render(); }, options);
+  track.addEventListener('wheel', event => {
+    if (mode !== 'year' || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    stop();
+    changeYear(current + Math.sign(event.deltaX));
+  }, { signal, passive: false });
+  track.addEventListener('lostpointercapture', () => { drag = undefined; }, options);
+  get('[data-restart]').addEventListener('click', () => { stop(); changeYear(first); }, options);
+  play.addEventListener('click', () => {
+    if (timer) return stop();
+    if (current === last) changeYear(first);
+    play.textContent = 'Pause';
+    timer = setInterval(() => {
+      changeYear(current + 1);
+      if (current === last) stop();
+    }, 600);
+  }, options);
+
+  root.dataset.mode = mode;
+  root.dataset.style = 'bar';
+  drawChart();
+  syncWidth();
+  return {
+    stop,
+    renderYear(year) { current = year; render(); },
+    selectGlacier(id, label) {
+      selected = id;
+      name = label ?? 'Five glaciers';
+      groupSize = id ? 1 : glacierCount;
+      drawChart();
+    },
+  };
+}

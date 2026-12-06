@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { parseGlacierBalances } from '../src/data.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cumulativeNetBalance, netHistory, swissDrinkingWater, waterStoryPose } from '../src/atlas-story-data.js';
+import { annualBalancePath } from '../src/history-timeline.js';
 import { measureCubes } from '../src/cube-layout.js';
 import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
 
@@ -63,9 +66,31 @@ test('cumulative net balance sums signed observations and discloses interval cov
     { year: 2023, value: 50, count: 2 },
   ];
   assert.deepEqual(cumulativeNetBalance(history, 2020, 2023, 2), {
-    total: -100, covered: 3, observations: 5, missing: [2021], incomplete: [2022],
+    total: -100, covered: 3, complete: 2, observations: 5, missing: [2021], incomplete: [2022],
   });
   assert.equal(cumulativeNetBalance(history, 2021, 2021, 2).total, null);
   assert.equal(cumulativeNetBalance(history, 2022, 2022, 1).total, 0);
+  assert.equal(cumulativeNetBalance(history, 2022, 2022, 2).total, null);
   assert.equal(cumulativeNetBalance(history, 2023, 2023, 2).total, 50);
+});
+
+test('the shared GLAMOS interval has 295 valid glacier-years and excludes earlier partial years', () => {
+  const source = new URL('../data/massbalance_2025_r2025/massbalance_fixdate_2025_r2025.csv', import.meta.url);
+  const history = netHistory(parseGlacierBalances(readFileSync(source, 'utf8')), null, 1915, 2025);
+  const interval = cumulativeNetBalance(history, 1967, 2025, 5);
+  assert.equal(interval.observations, 295);
+  assert.equal(interval.complete, 59);
+  assert.deepEqual(interval.incomplete, []);
+  assert.deepEqual(interval.missing, []);
+  assert.equal(interval.total.toFixed(2), '-4449823165.54');
+  assert.equal(cumulativeNetBalance(history, 1915, 1966, 5).total, null);
+});
+
+test('the line uses the annual zero baseline and breaks across missing and partial years', () => {
+  const values = [
+    { value: 4, count: 5 }, { value: 0, count: 5 },
+    { value: null, count: 0 }, { value: 7, count: 4 },
+    { value: -4, count: 5 }, { value: -2, count: 5 },
+  ];
+  assert.equal(annualBalancePath(values, 5, 4), 'M8.333,4L25,50M75,96L91.667,73');
 });

@@ -49,17 +49,21 @@ export function netHistory(records, selected, first, last) {
 export function cumulativeNetBalance(history, from, to, groupSize) {
   let total = null;
   const missing = [], incomplete = [];
-  let covered = 0, observations = 0;
+  let covered = 0, complete = 0, observations = 0;
   for (const { year, value, count } of history) {
     if (year < from || year > to) continue;
     if (value === null) {
       missing.push(year);
       continue;
     }
-    total = (total ?? 0) + value;
     covered++;
     observations += count;
-    if (count < groupSize) incomplete.push(year);
+    if (count < groupSize) {
+      incomplete.push(year);
+      continue;
+    }
+    total = (total ?? 0) + value;
+    complete++;
   }
-  return { total, covered, observations, missing, incomplete };
+  return { total, covered, complete, observations, missing, incomplete };
 }
