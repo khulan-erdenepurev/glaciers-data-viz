@@ -16,8 +16,8 @@ export function mountSeasonLegend(container, { showWater = false } = {}) {
   container.classList.add('cube-legend');
   container.innerHTML = cubeLegend(waterEquivalentCubeUnit, 'Water equivalent') + `
     <p class="season-colours">Deep blue · ice stock / Pale ice · winter / Cyan · summer</p>
-    <p>Zero plane · positive balance rises above it. Negative balance extends below.</p>
-    <p>Annual net is the signed sum of both seasons.</p>
+    <p>Symbolic zero plane · positive change above, negative below.</p>
+    <p>Annual net sums both seasonal changes. Ice stock is a separate estimate.</p>
     ${showWater ? '<p class="water-colour-key">Public drinking-water supply</p>' : ''}
     <p class="tower-note seasonal-layer-note">Tower · ${towerSide} × ${towerSide} footprint, up to ${towerSide ** 2} cubes per layer</p>`;
 }
@@ -35,7 +35,7 @@ export function bindComponentLegend(container, onPick, signal) {
     `<button type="button" data-component="${id}" aria-pressed="false"><i aria-hidden="true"></i>${name}</button>`).join('') + `
     <div class="component-reading" aria-live="polite"></div>
     <details><summary>About the ice-stock estimate</summary>
-    <p>GLAMOS area for the selected year × a volume–area model. Ice volume in km³ = 0.034 × area in km² raised to 1.375. A density of 900 kg/m³ converts ice volume to 90% as much water equivalent. Seasonal and annual balances describe change in storage. The stock estimate is a separate quantity.</p>
+    <p>Area-only model using the selected year’s GLAMOS area. Ice volume in km³ = 0.034 × area in km² raised to 1.375. A density of 900 kg/m³ converts ice volume to 90% as much water equivalent. The global model is uncertain for individual glaciers. The stacked layers compare volumes visually. They do not reconstruct opening or closing stock, runoff or water available for supply.</p>
     <p><a href="https://doi.org/10.1002/2014RG000470">Bahr et al. · volume–area scaling</a> · <a href="https://wgms.ch/downloads/Cogley_etal_2011.pdf">Density convention</a></p></details>`;
   container.append(section);
   const buttons = [...section.querySelectorAll('button')];
@@ -46,7 +46,7 @@ export function bindComponentLegend(container, onPick, signal) {
     const reading = section.querySelector('.component-reading');
     const summary = encoding?.volume == null ? 'Volume unavailable'
       : `${number.format(encoding.count)} full cubes${encoding.remainder ? ' + partial cell' : ''}`;
-    const details = encoding?.volume == null ? '' : dualVolume(encoding.volume, { exact: true, signed: component !== 'stock' });
+    const details = encoding?.volume == null ? '' : dualVolume(encoding.volume, { exact: component !== 'stock', signed: component !== 'stock', words: component === 'stock' });
     const remainder = encoding?.remainder ? ' · Partial fill ' + dualVolume(encoding.remainder, { exact: true }) : '';
     const text = component ? `${name} · ${details || summary}` : '';
     const cubes = details ? `${summary}${remainder}` : '';

@@ -1,5 +1,6 @@
 import { revealBetween } from './narrative-handoff.js';
-import { waterEquivalentVolume } from './data.js';
+import { glaciers, waterEquivalentVolume } from './data.js';
+import { estimateIceStock } from './ice-stock.js';
 
 const fillDurations = { individual: 1500, city: 2200, switzerland: 3000 };
 
@@ -18,14 +19,24 @@ export const swissDrinkingWater = Object.freeze({
 export function waterStoryPose(chapter, { fill, comparison, handoff }, resident, zurich) {
   if (Object.hasOwn(fillDurations, chapter)) {
     const total = chapter === 'individual' ? resident : chapter === 'city' ? zurich : swissDrinkingWater.volumeM3;
-    const reading = total * fill;
-    return { reading, water: reading, fit: chapter === 'individual' ? 0 : fill,
-      frame: chapter, stock: 0, seasonal: 0, exit: 0, filling: fill < 1 };
+    const reading = Number.isFinite(total) ? total * fill : null;
+    return { reading, water: reading, fill, fit: chapter === 'individual' ? 0 : fill,
+      frame: chapter, stock: 0, seasonal: 0, exit: 0, filling: reading !== null && fill < 1 };
   }
   const eased = revealBetween(comparison, 0, 1);
   return { reading: null, water: swissDrinkingWater.volumeM3,
     fit: eased, frame: 'comparison', stock: revealBetween(eased, 0, .48),
     seasonal: revealBetween(eased, .48, 1), exit: revealBetween(handoff, 0, 1) };
+}
+
+export function fiveGlacierComparison(records, year) {
+  const rows = glaciers.map(({ id }) => records.find(row => row.glacierId === id && row.year === year));
+  const available = rows.filter(Boolean);
+  const history = netHistory(available, null, year, year);
+  const { total: net } = cumulativeNetBalance(history, year, year, glaciers.length);
+  const stocks = rows.map(row => estimateIceStock(row)?.volume);
+  const stock = stocks.every(Number.isFinite) ? stocks.reduce((sum, value) => sum + value, 0) : null;
+  return { net, stock };
 }
 
 export function netHistory(records, selected, first, last) {
@@ -57,7 +68,7 @@ export function cumulativeNetBalance(history, from, to, groupSize) {
     }
     covered++;
     observations += count;
-    if (count < groupSize) {
+    if (count !== groupSize) {
       incomplete.push(year);
       continue;
     }

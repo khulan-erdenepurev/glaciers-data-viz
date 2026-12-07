@@ -1,3 +1,4 @@
+import { zurichEstimateBasis } from './annual-water.js';
 import { mountHistoryTimeline } from './history-timeline.js';
 import { swissDrinkingWater } from './atlas-story-data.js';
 import { measureCubes } from './cube-layout.js';
@@ -15,14 +16,14 @@ const svgNS = 'http://www.w3.org/2000/svg';
 
 export function mountGeographicExplorer(root, observations, story, formationMode) {
   const data = createGeographicExplorerData(geography, observations);
-  const cityVolume = story.zurich.volumeM3 ?? 0;
-  data.zurich = { ...measureCubes(cityVolume, mapVolumePerCube, Infinity), volume: cityVolume, position: lv95ToScene(zurichReference.point) };
+  const cityVolume = story.zurich.volumeM3;
+  data.zurich = { ...measureCubes(cityVolume ?? 0, mapVolumePerCube, Infinity), volume: cityVolume, position: lv95ToScene(zurichReference.point) };
   data.swiss = { ...measureCubes(swissDrinkingWater.volumeM3, mapVolumePerCube, Infinity), volume: swissDrinkingWater.volumeM3 };
   data.waterCapacity = Math.max(data.zurich.slots, data.swiss.slots);
   const state = { year: defaultMapYear, selected: null, mode: defaultExplorerArrangement };
   root.dataset.mapMode = state.mode;
   let pinned = null, hovered = null, activeButton;
-  let narrativeChapter;
+  let narrativeChapter, storySelection = null, hoverGlacier = null, openHistory = false;
   let lastOutsideView;
   let workspaceYear = defaultMapYear;
   let formations = data.formationsFor(state.year);
@@ -66,12 +67,14 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     label.hidden = true;
     return label;
   }
-  const swissLabel = waterReference('Switzerland', swissDrinkingWater.volumeM3);
-  const zurichLabel = waterReference('Zürich · annual water use', cityVolume);
+  const swissLabel = waterReference('Swiss public production · 2024', swissDrinkingWater.volumeM3);
+  const zurichLabel = waterReference('Zürich · municipal estimate', cityVolume);
   const leaders = overlay.querySelector('svg');
   const selector = get('#map-glacier');
   const reset = get('[data-map-reset]');
   const inspector = get('.map-selection-reading');
+  const inspectorHome = inspector.parentElement;
+  const historyLink = inspector.querySelector('[data-glacier-history]');
   const details = get('.map-details');
   const compactViewport = matchMedia('(max-width: 760px)');
   const controller = new AbortController();
@@ -105,14 +108,9 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     marker.setAttribute('aria-hidden', 'true');
     label.type = 'button';
     label.append(marker, title, reading);
-    label.addEventListener('click', () => {
-      if (root.hasAttribute('data-narration')) {
-        storyGlacier.value = id;
-        pinned = { id, component: 'stock' };
-        updateInspection();
-      }
-      else focus(id);
-    }, { signal });
+    label.addEventListener('click', () => chooseGlacier(id), { signal });
+    label.addEventListener('pointerenter', () => highlightGlacier(id), { signal });
+    label.addEventListener('pointerleave', () => highlightGlacier(null), { signal });
     overlay.append(label);
     const line = document.createElementNS(svgNS, 'line');
     const dot = document.createElementNS(svgNS, 'circle');
@@ -121,11 +119,19 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     return [id, { label, reading, line, dot }];
   }));
 
+  const inWorkspaceLegend = () => narrativeChapter === 'glacier-map' ? get('[data-map-legend]') : storyLegend;
+
   function drawLabels(positions, width, height, revealed, waterLabel, cityLabel) {
     leaders.setAttribute('viewBox', `0 0 ${width} ${height}`);
     swissLabel.hidden = !waterLabel;
     zurichLabel.hidden = !cityLabel;
     const occupied = [];
+    const host = stage.getBoundingClientRect();
+    for (const panel of [inspector, inWorkspaceLegend()]) {
+      if (!panel || panel.hidden || panel.offsetWidth === 0) continue;
+      const rect = panel.getBoundingClientRect();
+      occupied.push({ left: rect.left - host.left, top: rect.top - host.top, w: rect.width, h: rect.height });
+    }
     const inWorkspace = narrativeChapter === 'glacier-map';
     const safeTop = inWorkspace ? headerBottom + 6 : Math.max(
       document.querySelector('.story-scene-tools').getBoundingClientRect().bottom,
@@ -136,13 +142,14 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       if (!anchor) continue;
       const w = label.offsetWidth, h = label.offsetHeight;
       const left = Math.min(width - w - 5, Math.max(5, anchor.x - w / 2));
-      let top = anchor.y + 12;
+      const floor = height - (inWorkspace ? timeline.height() + 12 : 0);
+      let top = anchor.y + 12 + h <= floor ? anchor.y + 12 : anchor.y - 12 - h;
       for (const other of occupied) {
         if (left < other.left + other.w + 5 && left + w + 5 > other.left && top < other.top + other.h + 5 && top + h > other.top) {
           top = other.top + other.h + 5;
         }
       }
-      if (top < safeTop || top + h > height - (inWorkspace ? timeline.height() + 12 : 0)) {
+      if (top < safeTop || top + h > floor) {
         label.hidden = true;
         continue;
       }
@@ -150,7 +157,8 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       occupied.push({ left, top, w, h });
     }
     const safeBottom = height - (inWorkspace ? timeline.height() + 12 : 4);
-    const near = positions.toSorted((a, b) => Number(b.id === state.selected) - Number(a.id === state.selected)
+    const priority = narrativeChapter === 'comparison' ? storySelection : state.selected;
+    const near = positions.toSorted((a, b) => Number(b.id === priority) - Number(a.id === priority)
       || (a.depth ?? 0) - (b.depth ?? 0));
     for (const { id, x, y } of near) {
       const { label, line, dot } = labels.get(id);
@@ -203,41 +211,49 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       title.scope = 'row';
       title.textContent = name;
       row.append(title);
-      for (const value of [...seasons.map(({ volume }) => exactVolume(volume)), exactVolume(annual), area ?? 'Unavailable', dualVolume(stock.volume, { exact: true })]) {
+      for (const value of [...seasons.map(({ volume }) => exactVolume(volume)), exactVolume(annual), area ?? 'Unavailable', dualVolume(stock.volume, { words: true })]) {
         row.insertCell().textContent = value;
       }
       return row;
     }));
     for (const { id, name, annual, seasons, stock } of formations) {
       const { label, reading } = labels.get(id);
-      const missing = seasons.every(({ volume }) => volume === null);
-      reading.textContent = missing ? 'No observation' : annual === null ? 'Net unavailable' : `Net ${dualVolume(annual, { signed: true })}`;
+      const missing = annual === null && seasons.every(({ volume }) => volume === null);
+      reading.textContent = missing ? 'No balance record' : annual === null ? 'Net unavailable' : `Net ${dualVolume(annual, { signed: true })}`;
       label.dataset.missing = String(missing);
-      label.setAttribute('aria-label', missing ? `${name}, no observation` : name);
-      label.setAttribute('aria-pressed', String(id === state.selected));
+      label.setAttribute('aria-label', missing ? `${name}, no balance record` : name);
+      label.setAttribute('aria-pressed', String(id === (narrativeChapter === 'comparison' ? storySelection : state.selected)));
     }
 
     updateInspection();
-    const item = formations.find(({ id }) => id === state.selected);
+    renderFocusPanel();
+  }
+
+  function renderFocusPanel() {
+    const selection = narrativeChapter === 'comparison' ? storySelection : state.selected;
+    const item = formations.find(({ id }) => id === selection);
     inspector.hidden = !item;
     if (!item) return;
-    get('[data-map-focus-name]').textContent = item.name;
+    inspector.querySelector('[data-map-focus-name]').textContent = item.name;
+    inspector.querySelector('[data-map-focus-year]').textContent = `${state.year - 1}/${String(state.year).slice(-2)} · Water equivalent`;
     for (const [key, value] of [['winter', item.seasons[0].volume], ['summer', item.seasons[1].volume], ['net', item.annual], ['stock', item.stock.volume]]) {
-      renderVolume(get(`[data-map-${key}]`), value, { signed: key !== 'stock' });
+      renderVolume(inspector.querySelector(`[data-map-${key}]`), value, { signed: key !== 'stock' });
     }
     for (const { season, volume, count, remainder } of item.seasons) {
-      get(`[data-map-${season}-cubes]`).textContent = volume === null ? '' :
+      inspector.querySelector(`[data-map-${season}-cubes]`).textContent = volume === null ? '' :
         `${units.format(count)} whole · ${dualVolume(remainder, { exact: true })} partial`;
     }
-    get('[data-map-area]').textContent = item.area === null ? 'Unavailable' : `${item.area} km²`;
+    inspector.querySelector('[data-map-area]').textContent = item.area === null ? 'Unavailable' : `${item.area} km²`;
   }
 
   const legend = get('[data-map-legend]');
   mountSeasonLegend(legend, { showWater: true });
   const waterKey = legend.querySelector('.water-colour-key');
   function describeWater(mode = state.mode) {
-    waterKey.textContent = narrativeChapter === 'comparison' ? 'Swiss public drinking-water supply' :
-      mode === 'map' ? 'Zürich · estimated annual water use' : 'Swiss public supply · Zürich annual water use';
+    const zurich = cityVolume === null ? 'Zürich estimate unavailable' : 'Zürich estimate · 2023 rate, 2025 population';
+    waterKey.textContent = narrativeChapter === 'comparison' ? 'Swiss public production · 2024' :
+      mode === 'map' ? zurich : 'Swiss public production · 2024';
+    waterKey.title = narrativeChapter === 'comparison' || mode === 'comparison' ? swissDrinkingWater.scope : zurichEstimateBasis;
   }
   describeWater();
   const leader = connectInspection(stage, legend);
@@ -251,11 +267,33 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     renderReadings();
   }, signal);
 
-  storyGlacier.addEventListener('change', () => {
-    pinned = { id: storyGlacier.value,
-      component: pinned?.component ?? (formationMode.showIceStock ? 'stock' : 'winter') };
-    hovered = null;
-    updateInspection();
+  storyGlacier.addEventListener('change', () => chooseGlacier(storyGlacier.value), { signal });
+
+  function highlightGlacier(id) {
+    if (id === hoverGlacier) return;
+    labels.get(hoverGlacier)?.label.removeAttribute('data-hover-glacier');
+    hoverGlacier = id;
+    labels.get(id)?.label.setAttribute('data-hover-glacier', '');
+    scene?.highlight(id);
+  }
+
+  function chooseGlacier(id) {
+    pinned = hovered = null;
+    if (narrativeChapter !== 'comparison') return focus(id);
+    storySelection = id || null;
+    storyGlacier.value = storySelection || '';
+    for (const [key, { label }] of labels) label.setAttribute('aria-pressed', String(key === storySelection));
+    scene?.focus(storySelection);
+    renderReadings();
+    if (storySelection) inspector.open = true;
+  }
+
+  inspector.querySelector('[data-glacier-overview]').addEventListener('click', () => chooseGlacier(null), { signal });
+  historyLink.addEventListener('click', () => {
+    if (!storySelection) return;
+    openHistory = true;
+    workspaceYear = state.year;
+    focus(storySelection);
   }, { signal });
 
   function updateInspection() {
@@ -282,7 +320,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     selector.value = id || '';
     if (pinned && state.selected) pinned.id = state.selected;
     scene?.focus(state.selected);
-    if (state.selected) inspector.open = !compactViewport.matches;
+    if (state.selected) inspector.open = true;
     timeline.selectGlacier(state.selected, formations.find(item => item.id === state.selected)?.name);
     renderReadings();
   }
@@ -295,6 +333,9 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   }
   selector.addEventListener('change', () => focus(selector.value), { signal });
   reset.addEventListener('click', () => scene?.reset(), { signal });
+  document.querySelector('#story [data-narrative-reset]')?.addEventListener('click', () => {
+    if (narrativeChapter === 'comparison') chooseGlacier(null);
+  }, { signal });
   compactViewport.addEventListener('change', event => {
     if (state.selected) inspector.open = !event.matches;
   }, { signal });
@@ -367,29 +408,28 @@ export function mountGeographicExplorer(root, observations, story, formationMode
         down = stage.contains(canvas) && event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
       }, { signal });
       canvas.addEventListener('pointermove', event => {
-        if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) down = null;
-        if (event.buttons && hovered) { hovered = null; updateInspection(); }
+        if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) {
+          down = null;
+          scene.resolveStoryFocus();
+        }
+        if (event.buttons && hoverGlacier) highlightGlacier(null);
         if (event.buttons || event.pointerType !== 'mouse' || !stage.contains(canvas) || event.timeStamp - lastProbe < 90) return;
         lastProbe = event.timeStamp;
         const hit = scene.pick(event);
-        if (hit?.id === hovered?.id && hit?.component === hovered?.component) return;
-        hovered = hit || null;
-        canvas.style.cursor = hovered ? 'pointer' : '';
-        updateInspection();
+        highlightGlacier(hit?.id ?? null);
+        canvas.style.cursor = hit ? 'pointer' : '';
       }, { signal });
       canvas.addEventListener('pointerleave', () => {
-        hovered = null;
-        updateInspection();
+        canvas.style.cursor = '';
+        highlightGlacier(null);
       }, { signal });
-      canvas.addEventListener('pointercancel', () => { down = null; }, { signal });
+      canvas.addEventListener('pointercancel', () => { down = null; highlightGlacier(null); }, { signal });
       canvas.addEventListener('click', event => {
-        if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5) return;
+        const tap = event.pointerType === 'touch' && event.detail > 0;
+        if (!tap && (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5)) return;
         down = null;
         const hit = scene.pick(event);
-        if (!hit) return;
-        pinned = hit;
-        if (root.hasAttribute('data-narration')) updateInspection();
-        else focus(hit.id);
+        if (hit) chooseGlacier(hit.id);
       }, { signal });
       reset.disabled = false;
     } catch (error) {
@@ -431,7 +471,14 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       timeline.stop();
     }
     narrativeChapter = chapter;
-    if (changed) applyView();
+    if (changed) {
+      applyView();
+      const host = chapter === 'comparison' ? storyComposition : inspectorHome;
+      if (inspector.parentElement !== host) host.prepend(inspector);
+      historyLink.hidden = chapter !== 'comparison';
+      if (!chapter) inspector.hidden = true;
+      highlightGlacier(null);
+    }
     if (!chapter) {
       scene?.setVisible(false);
       if (changed) {
@@ -464,11 +511,13 @@ export function mountGeographicExplorer(root, observations, story, formationMode
       labelFill = undefined;
       if (!active) {
         setYear(defaultMapYear);
-        scene?.focus(null);
+        scene?.focus(comparison ? storySelection : null);
+        renderFocusPanel();
       } else {
         setYear(workspaceYear);
         renderReadings();
-        scene?.focus(state.selected, returningFromDetail);
+        scene?.focus(state.selected, returningFromDetail || openHistory);
+        openHistory = false;
       }
       if (comparison) {
         const table = get('table').cloneNode(true);

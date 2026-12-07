@@ -4,6 +4,14 @@ export function revealBetween(value, start, end) {
   return t * t * (3 - 2 * t);
 }
 
+export function residentHandoff(progress) {
+  return {
+    wire: 1 - revealBetween(progress, 3.08, 4),
+    grid: revealBetween(progress, 3.05, 4),
+    outline: revealBetween(progress, 3.18, 4),
+  };
+}
+
 // One scroll pose controls both scene owners and their editorial overlays.
 export function handoffProgress(progress) {
   return {

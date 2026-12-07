@@ -1,5 +1,23 @@
 import { BoxGeometry, BufferGeometry, EdgesGeometry, Float32BufferAttribute,
-  LineBasicMaterial, LineSegments } from 'three';
+  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+
+// A tinted zero-plane marker carries the cell through the scene handoff.
+// The marker has no height and never encodes a water volume.
+export function addCellDatum(scene, edge, color) {
+  const geometry = new PlaneGeometry(edge, edge);
+  const material = new MeshBasicMaterial({ color, transparent: true, depthWrite: false });
+  const plane = new Mesh(geometry, material);
+  plane.rotation.x = -Math.PI / 2;
+  plane.position.y = -edge * .00005;
+  scene.add(plane);
+  return {
+    fade(amount) {
+      plane.visible = amount > 0;
+      material.opacity = .72 * amount;
+    },
+    dispose() { geometry.dispose(); material.dispose(); },
+  };
+}
 
 export function addCubeGrid(scene, columns = 41, rows = 17, fade = false) {
   const vertices = [];
@@ -31,7 +49,7 @@ export function addCubeGrid(scene, columns = 41, rows = 17, fade = false) {
       helper.visible = opacity > 0;
       helper.position.set(x, -edge * .0001, z);
       helper.scale.setScalar(edge);
-      material.opacity = (.19 + layout * .16) * opacity;
+      material.opacity = (.36 + layout * .16) * opacity;
     },
     dispose() { geometry.dispose(); material.dispose(); },
   };
@@ -51,6 +69,7 @@ export function addPartialOutlines(scene, capacity = 24) {
   let count = 0;
   return {
     opacity(fraction) { material.opacity = .63 * fraction; },
+    color(value) { material.color.set(value); },
     reset() { count = 0; },
     push(x, y, z, edge) {
       if (count + vertices.count > positions.count) return;

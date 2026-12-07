@@ -34,7 +34,7 @@ const status = document.querySelector('#status');
 
 try {
   const [observations, cities] = await Promise.all([loadGlaciers(), loadCities()]);
-  status.textContent = `Loaded ${observations.length} observations for ${glaciers.length} glaciers and annual water use for Zürich.`;
+  status.textContent = `Loaded ${observations.length} GLAMOS fixed-date estimates for ${glaciers.length} glaciers and Zürich’s municipal water reference.`;
   const formationMode = createFormationMode();
   const story = mountWaterStory(findZurich(cities), observations, formationMode);
   mountGlacierArena(document.querySelector('#arena'), observations, formationMode);

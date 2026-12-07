@@ -53,7 +53,7 @@ export function mountGlacierArena(root, records, formationMode) {
     }
     const caption = ranges.map(([start, end]) => start === end ? start : `${start}–${end}`).join(', ');
     const li = document.createElement('li');
-    li.textContent = `${glacier.name} · ${glacier.id} · ${caption || 'No observations'} (${observed.length} observed end years)`;
+    li.textContent = `${glacier.name} · ${glacier.id} · ${caption || 'No records'} (${observed.length} fixed-date end years)`;
     return li;
   }));
 
@@ -132,7 +132,7 @@ export function mountGlacierArena(root, records, formationMode) {
     const items = duel || arenaGlaciers;
     root.dataset.view = duel ? 'duel' : 'arena';
     title.textContent = duel ? 'Glacier duel' : 'Glacier arena';
-    get('#arena-kicker').textContent = duel ? '07 / Paired observations' : '07 / Comparative observations';
+    get('#arena-kicker').textContent = duel ? '07 / Paired glacier records' : '07 / Glacier comparison';
     get('#arena-scroll-note').textContent = duel ? 'Scroll sideways to view both glaciers ↔' : 'Scroll sideways to view all glaciers ↔';
     get('#arena-year-caption').textContent = hydrologicalYear(year);
     get('#arena-quantity-caption').textContent = mode === 'stock' ? 'Modelled ice stock' : 'Ice stock and seasonal balances';
@@ -152,8 +152,8 @@ export function mountGlacierArena(root, records, formationMode) {
       const stock = encodeIceStock(record);
       const volumes = mode === 'specific' ? encodeGlacier(record, 'volume') : encoded;
       const exactRow = document.createElement('tr');
-      for (const reading of [glacier.name, ...[volumes.winter.value, volumes.summer.value, volumes.annual, stock.volume]
-        .map(value => dualVolume(value, { exact: true, signed: true }))]) {
+      for (const reading of [glacier.name, ...[volumes.winter.value, volumes.summer.value, volumes.annual]
+        .map(value => dualVolume(value, { exact: true, signed: true })), dualVolume(stock.volume, { words: true })]) {
         exactRow.insertCell().textContent = reading;
       }
       exactRows.push(exactRow);
@@ -178,14 +178,14 @@ export function mountGlacierArena(root, records, formationMode) {
       for (const key of ['winter','summer','net']) card.card.querySelector('.arena-' + key).hidden = mode === 'stock';
       const note = card.card.querySelector('.arena-net p');
       const { winter, summer } = encoded;
-      note.textContent = record ? `${winter.count} ice / ${summer.count} water` : 'No observation for this year';
-      note.title = record ? `Below one cube · ice ${dualVolume(winter.remainder, {exact: true})} / water ${dualVolume(summer.remainder, {exact: true})}` : '';
+      note.textContent = record ? `${winter.count} winter / ${summer.count} summer cubes` : 'No record for this year';
+      note.title = record ? `Partial cells · winter ${dualVolume(winter.remainder, {exact: true})} / summer ${dualVolume(summer.remainder, {exact: true})}` : '';
       return { id: glacier.id, name: glacier.name, winter, summer, stock };
     });
     get('#arena-exact tbody').replaceChildren(...exactRows);
     get('#arena-zero-label').textContent = duel ? '0 / equilibrium' : '0';
     const available = items.filter(glacier => observations.has(glacier.id)).length;
-    get('#arena-coverage').textContent = `${hydrologicalYear(year)} · Observations for ${available} of ${items.length} glaciers. Remainders appear as partial cubes.`;
+    get('#arena-coverage').textContent = `${hydrologicalYear(year)} · GLAMOS records for ${available} of ${items.length} glaciers. Remainders appear as partial cubes.`;
     root.dataset.quantity = mode;
     get('#arena-definition').textContent = mode === 'stock' ? 'Deep blue shows estimated ice stock from GLAMOS area. The estimated stock is a separate quantity from seasonal change.' : mode === 'volume'
       ? 'Total volume in m³ = specific balance in mm × area in km² × 1,000.'

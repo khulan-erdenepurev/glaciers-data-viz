@@ -4,18 +4,17 @@ import { bindFormationToggle } from './formation-mode.js';
 import { revealBetween } from './narrative-handoff.js';
 import { mountNarrativeCamera } from './narrative-camera.js';
 import { mountGlacierExplorer } from './glacier-explorer.js';
-import { annualResidentWater, annualZurichWater, zurichResidentIndicator } from './annual-water.js';
+import { annualResidentWater, annualZurichWater, zurichEstimateBasis, zurichIndicatorSource, zurichResidentIndicator } from './annual-water.js';
 import { waterEquivalentCubeUnit } from './measurement-scale.js';
 import { createCubeScene } from './cube-scene.js';
-import { glaciers, waterEquivalentVolume } from './data.js';
-import { swissDrinkingWater, waterStoryPose } from './atlas-story-data.js';
-import { estimateIceStock } from './ice-stock.js';
+import { glaciers } from './data.js';
+import { fiveGlacierComparison, swissDrinkingWater, waterStoryPose } from './atlas-story-data.js';
 
 const chapters = {
-  individual: ['01 / Annual water use', 'One resident, one year.', 'Annual water use for one Zürich resident, estimated from the municipal daily rate.', 'Water used', 'Per 365-day year'],
-  city: ['01 / Zürich', 'A year of water in Zürich', 'The municipal estimate combines the 2023 daily rate with the 2025 population.', 'Estimated water use', 'Zürich municipality · 2025 estimate'],
+  individual: ['01 / Annual water use', 'One resident, one year.', 'Zürich’s municipal water use per resident includes industry and commerce.', 'Municipal use per resident', '365 days at the 2023 rate'],
+  city: ['01 / Zürich', 'A year of water in Zürich', 'The municipal estimate combines the 2023 daily rate with the 2025 population.', 'Estimated municipal water use', '2023 rate · 2025 population'],
   switzerland: ['01 / Switzerland', 'A year of water in Switzerland', 'Public drinking-water production in 2024.', 'Public drinking-water production', 'Switzerland · 2024'],
-  comparison: ['02 / Switzerland vs. glaciers', 'One country. Five glaciers.', 'Swiss public water supply in 2024 and five glacier balances for 2024/25.', 'Combined annual net balance', 'Five glaciers · 2024/25'],
+  comparison: ['02 / Switzerland vs. glaciers', 'One country. Five glaciers.', 'Swiss public drinking-water production in 2024 and five GLAMOS balances for 2024/25.', 'Combined annual net balance', 'Five glaciers · 2024/25'],
 };
 
 export function mountWaterStory(zurich, observations, formationMode) {
@@ -38,13 +37,12 @@ export function mountWaterStory(zurich, observations, formationMode) {
   const zurichWater = annualZurichWater(zurich);
   const residentIndicator = zurichResidentIndicator(zurich);
   const volume = annualResidentWater(zurich, 1);
-  const comparisonRecords = observations.filter(row => row.year === 2025);
-  const comparisonNet = comparisonRecords.reduce((sum, row) =>
-    sum + (waterEquivalentVolume(row.annual, row.area) ?? 0), 0);
-  const nationalShare = new Intl.NumberFormat('en-CH', { style: 'percent', maximumFractionDigits: 1 })
-    .format(Math.abs(comparisonNet) / swissDrinkingWater.volumeM3);
-  const comparisonStock = comparisonRecords.reduce((sum, row) => sum + (estimateIceStock(row)?.volume ?? 0), 0);
-  get('story-stock-reading').textContent = `Modelled ice stock · ${dualVolume(comparisonStock, { words: true })}. Stock is separate from seasonal changes.`;
+  const { net: comparisonNet, stock: comparisonStock } = fiveGlacierComparison(observations, 2025);
+  const nationalShare = comparisonNet === null ? null :
+    new Intl.NumberFormat('en-CH', { style: 'percent', maximumFractionDigits: 1 })
+      .format(Math.abs(comparisonNet) / swissDrinkingWater.volumeM3);
+  get('story-stock-reading').textContent = comparisonStock === null ? 'Combined modelled ice stock unavailable.' :
+    `Combined area-modelled ice stock · about ${dualVolume(comparisonStock, { words: true })}. Separate from seasonal changes.`;
 
   story.hidden = false;
   try {
@@ -63,16 +61,16 @@ export function mountWaterStory(zurich, observations, formationMode) {
   bindFormationToggle(get('story-formation'), formationMode, () => {}, signal);
 
   get('cube-unit').innerHTML = cubeLegend(waterEquivalentCubeUnit, 'Water use');
-  const cellShare = (100 * volume / waterEquivalentCubeUnit).toFixed(6);
+  const cellShare = volume === null ? null : (100 * volume / waterEquivalentCubeUnit).toPrecision(2);
   const sourceNotes = {
-    individual: [`A year for one Zürich resident is ${dualVolume(volume, { exact: true })}. The entire volume occupies one outlined cell.`,
-      `Estimate: ${residentIndicator?.litresPerResidentDay} litres per day × 365 days.`, residentIndicator?.source.url],
-    city: [`Zürich’s estimated total is ${dualVolume(zurichWater.volumeM3, { exact: true })}.`,
-      'This estimate multiplies the 2023 daily water-use indicator by 365 days and the 2025 municipal population.', zurichWater.source.url],
+    individual: [`Municipal use allocated per Zürich resident is ${dualVolume(volume, { exact: true })}. The entire volume occupies one outlined cell.`,
+      `2023 rate: ${residentIndicator?.litresPerResidentDay ?? 'unavailable'} litres per resident per day × 365 days. Includes industry and commerce.`, zurichIndicatorSource],
+    city: [`Zürich’s cross-year municipal estimate is about ${dualVolume(zurichWater.volumeM3, { words: true })}.`,
+      `Calculation: ${zurichEstimateBasis}. Arithmetic result: ${dualVolume(zurichWater.volumeM3, { exact: true })}.`, zurichIndicatorSource],
     switzerland: [`The reported national figure is ${dualVolume(swissDrinkingWater.volumeM3, { exact: true })}.`,
       swissDrinkingWater.scope, swissDrinkingWater.source],
-    comparison: [`Swiss public supply produced ${dualVolume(swissDrinkingWater.volumeM3, { exact: true })} in ${swissDrinkingWater.year}. The five glaciers’ signed net balance was ${dualVolume(comparisonNet, { exact: true, signed: true })}. Its magnitude was ${nationalShare} of the public-supply volume.`,
-      `${swissDrinkingWater.scope} The comparison is between volumes. Glacier balances describe change in stored mass.`, swissDrinkingWater.source],
+    comparison: [`Swiss public supply produced ${dualVolume(swissDrinkingWater.volumeM3, { exact: true })} in ${swissDrinkingWater.year}. ${comparisonNet === null ? 'Combined balance unavailable: five valid annual balances and areas are required.' : `Five-glacier net change: ${dualVolume(comparisonNet, { exact: true, signed: true })}. Magnitude: ${nationalShare} of public production.`}`,
+      `${swissDrinkingWater.scope} The volumes cover different periods. Glacier net change describes storage and does not measure runoff or water supplied.`, swissDrinkingWater.source],
   };
 
   function syncScroll(next, progress) {
@@ -83,7 +81,7 @@ export function mountWaterStory(zurich, observations, formationMode) {
       story.toggleAttribute('data-narrative', !detail);
       get('view-controls').hidden = !scene;
       const [index, title, introduction, label, basis] = detail
-        ? ['Seasonal record / GLAMOS', 'Seasonal glacier balances', 'Follow glacier stock and seasonal change through the observed years.']
+        ? ['Seasonal record / GLAMOS', 'Seasonal glacier balances', 'Explore GLAMOS fixed-date balances and a separate area-modelled ice stock.']
         : chapters[next];
       story.querySelector('.chapter-index').textContent = index;
       get('chapter-title').textContent = title;
@@ -109,12 +107,13 @@ export function mountWaterStory(zurich, observations, formationMode) {
         get('water-definition').hidden = !source;
         get('water-provenance').textContent = definition;
         get('water-source').href = source ?? '';
-        get('unit-remainder').textContent = next === 'individual' ? `One resident fills ${cellShare}% of a cell. The fill is thinner than a screen pixel at this view.` : 'An outlined cell shows any remainder at the same scale.';
+        get('story-balance-source').hidden = next !== 'comparison';
+        get('unit-remainder').textContent = next === 'individual' ? (cellShare === null ? 'Per-resident estimate unavailable.' : `The municipal allocation fills about ${cellShare}% of a cell.`) : 'An outlined cell shows any remainder at the same scale.';
       }
     }
     if (next === 'explorer') return;
     const pose = waterStoryPose(next, progress, volume, zurichWater.volumeM3);
-    const amount = pose.reading ?? comparisonNet * pose.seasonal;
+    const amount = next === 'comparison' && comparisonNet !== null ? comparisonNet * pose.seasonal : pose.reading;
     const figure = get('cube-values');
     figure.setAttribute('aria-live', pose.filling ? 'off' : 'polite');
     if (figure.dataset.volume !== String(amount)) {
@@ -123,7 +122,7 @@ export function mountWaterStory(zurich, observations, formationMode) {
     }
     const stockReading = get('story-stock-reading');
     stockReading.hidden = next !== 'comparison';
-    if (next === 'comparison') get('water-basis').textContent = pose.seasonal === 1 ? `2024/25 · Five glaciers · ${nationalShare} of Swiss public supply by volume` : 'Five glaciers · 2024/25';
+    if (next === 'comparison') get('water-basis').textContent = pose.seasonal === 1 && nationalShare !== null ? `2024/25 · ${nationalShare} of 2024 Swiss public production` : 'Five glaciers · 2024/25';
     story.style.setProperty('--outgoing', 1 - revealBetween(next === 'comparison' ? progress.handoff : progress.fraction, .55, 1));
     return pose;
   }

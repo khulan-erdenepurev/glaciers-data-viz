@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
-import { chapterCameraAt, chapterFrame, mixFrame, revealProgress, viewDirection, viewRight, viewUp } from '../src/camera-framing.js';
+import { Box3, Vector3 } from 'three';
+import { boundsZoom, chapterCameraAt, chapterFrame, mixFrame, revealProgress, viewDirection, viewRight, viewUp } from '../src/camera-framing.js';
 import { createOrbit, orbitView } from '../src/orbit.js';
 import { createPileSlots, quantifyVolume } from '../src/cube-layout.js';
 import { cityCubeScale } from '../src/scale-transition.js';
 
 const slots = createPileSlots();
+
+test('Explorer framing accounts for off-centre geometry and space reserved for the timeline', () => {
+  const bounds = new Box3(new Vector3(20, -3, 9), new Vector3(30, 5, 13));
+  const target = bounds.getCenter(new Vector3());
+  const direction = new Vector3(0, 0, 1);
+  assert.equal(boundsZoom(bounds, target, direction, 10, 2, { width: 1, height: 1 }), 2.5);
+  assert.equal(boundsZoom(bounds, target, direction, 10, 2, { width: 1, height: .5 }), 1.25);
+  assert.ok(boundsZoom(bounds, target, direction, 10, 2, { width: 1, height: 1 }, 20) < 2.5);
+});
 
 test('the fixed annual Zürich cubes fit portrait and landscape camera frames', () => {
   const volume = 42_166_614.05;

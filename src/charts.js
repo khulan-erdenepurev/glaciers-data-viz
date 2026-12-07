@@ -25,7 +25,7 @@ export function renderCharts(container, glaciers, records) {
     const svg = panel.append('svg')
       .attr('viewBox', `0 0 ${width} ${height}`)
       .attr('role', 'img')
-      .attr('aria-label', `${glacier.name}, ${observations.length} observed years. Exact values are available in the table.`);
+      .attr('aria-label', `${glacier.name}, ${observations.length} fixed-date years. Exact values are available in the table.`);
     svg.append('g').attr('class', 'grid').attr('transform', `translate(${left},0)`)
       .call(axisLeft(y).ticks(4).tickSize(-(right - left)));
     svg.append('g').attr('transform', `translate(0,${bottom})`)
@@ -50,6 +50,6 @@ export function renderCharts(container, glaciers, records) {
         const next = observations.find(observation => observation.year > row.year);
         return `${row.year}–${next.year - 1}`;
       });
-    if (gaps.length) panel.append('p').attr('class', 'gap-note').text(`No observations in ${gaps.join(', ')}.`);
+    if (gaps.length) panel.append('p').attr('class', 'gap-note').text(`No records in ${gaps.join(', ')}.`);
   }
 }

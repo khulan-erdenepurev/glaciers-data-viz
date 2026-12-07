@@ -1,12 +1,13 @@
-import { addCubeGrid, addPartialOutlines } from './grid-render.js';
+import { addCellDatum, addCubeGrid, addPartialOutlines } from './grid-render.js';
 import { gridCubePose, gridMultiple } from './cube-grid.js';
 import { seasonalSlot, supportedCapSlots } from './glacier-formation.js';
 import { projectAnchor } from './inspection-leader.js';
+import { revealBetween } from './narrative-handoff.js';
 import {
-  Color, Raycaster, Matrix4, BoxGeometry, BufferGeometry, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
+  Box3, Color, Raycaster, Matrix4, BoxGeometry, BufferGeometry, DoubleSide, Group, InstancedMesh, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
   Object3D, OrthographicCamera, Path, Plane, Quaternion, Scene, Shape, ShapeGeometry, Vector3,
 } from 'three';
-import { framingEnvelope, residentCameraDistance, residentCameraHalfHeight, storyWaterRegion, viewDirection } from './camera-framing.js';
+import { boundsZoom, framingEnvelope, residentCameraDistance, residentCameraHalfHeight, storyWaterRegion, viewDirection } from './camera-framing.js';
 import { createPileSlots, createTowerSlots, interpolateSlot, advanceLayout, measureCubes, pileIsSettled, retargetPile } from './cube-layout.js';
 import { defaultExplorerArrangement, mapCubePose, mapCubeSize, mapSlotIndex, mapVolumePerCube } from './geographic-explorer-data.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -16,7 +17,6 @@ const mapView = new Vector3(0.5, 7, 10).normalize();
 const rowView = new Vector3(.08, 1.25, 10).normalize();
 const cameraDistance = residentCameraDistance;
 
-const origin = new Vector3();
 const revealGlaciers = progress => Math.min(1, progress * 2);
 
 function addBoundary(scene, polygons) {
@@ -66,10 +66,11 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const boundary = addBoundary(scene, polygons);
   const seasonalHalfWidth = 16;
   const residentGrid = addCubeGrid(scene, 21, 19, true);
+  const residentDatum = addCellDatum(scene, mapCubeSize, waterFaces[2]);
   const cityGrid = addCubeGrid(scene, 35, 31, true);
   const countryGrid = addCubeGrid(scene, 83, 73, true);
   const stockGrid = addCubeGrid(scene, 449, 79, true);
-  const mapGrids = Array.from({ length: data.glacierCount }, () => addCubeGrid(scene, 67, 67));
+  const mapGrids = Array.from({ length: data.glacierCount }, () => addCubeGrid(scene, 67, 67, true));
   const outlines = addPartialOutlines(scene);
   // The orbit keeps a fixed distance and zooms through the projection.
   // Bracket the exhibit to retain depth precision between adjacent cube faces.
@@ -108,6 +109,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const boundaryPoints = polygons.flat(2);
   const boundaryRadius = Math.max(...boundaryPoints.map(({ x, z }) => Math.hypot(x, z)));
   controls.maxTargetRadius = Math.max(42, boundaryRadius);
+  const mapBounds = new Box3().setFromPoints(boundaryPoints);
   const mapRight = new Vector3(mapView.z, 0, -mapView.x).normalize();
   const mapUp = new Vector3().crossVectors(mapView, mapRight);
   const mapHalfWidth = Math.max(...boundaryPoints.map(point => Math.abs(mapRight.dot(point))));
@@ -151,9 +153,9 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   let narrative = null;
   const piles = new Map();
   let formations = [];
-  let selected = null;
+  let selected = null, storyAnchor = null;
   let mode = defaultExplorerArrangement, mixture = Number(defaultExplorerArrangement === 'comparison'), framing = 'reset';
-  let inspection = null, spacing = 1;
+  let inspection = null, spotlight = null, spacing = 1, storyFocusMix = 0;
   let showIceStock = true, support = 1;
   const rowWidth = () => spacing * data.glacierCount / 2 + stackBounds.radius + mapCubeSize;
   const waterCounts = [1, data.zurich.slots, data.swiss.slots];
@@ -161,6 +163,11 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   const towerWaterBounds = waterCounts.map(count => framingEnvelope(waterTower, count, mapCubeSize));
   let halfHeight = 1;
   const centers = new Map();
+  const envelopes = new Map();
+  const fitBounds = new Box3(), placedBounds = new Box3();
+  const centerScratch = new Vector3(), fitDirection = new Vector3();
+  const pickAnchors = [];
+  let waterX = 0;
   const direction = new Vector3(), desiredTarget = new Vector3(), oldTarget = new Vector3();
   const turn = new Quaternion(), easedTurn = new Quaternion();
   const tint = new Color(), picker = new Raycaster();
@@ -204,25 +211,56 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     camera.updateProjectionMatrix();
   }
 
+  function formationBounds(id) {
+    const center = centers.get(id);
+    const bounds = envelopes.get(id);
+    if (bounds && !bounds.isEmpty()) return placedBounds.copy(bounds).translate(center);
+    return placedBounds.setFromCenterAndSize(center, centerScratch.setScalar(mapCubeSize));
+  }
+
+  function cameraBounds(view, id) {
+    if (id && centers.has(id)) return fitBounds.copy(formationBounds(id));
+    fitBounds.makeEmpty();
+    if (view === 'map') fitBounds.copy(mapBounds);
+    for (const { id } of formations) fitBounds.union(formationBounds(id));
+    if (view === 'comparison' || data.zurich.slots) {
+      const reference = view === 'comparison' ? 2 : 1;
+      const { radius, top } = layout < .5 ? waterBounds[reference] : towerWaterBounds[reference];
+      const x = view === 'comparison' ? waterX : data.zurich.position.x * mapFactor;
+      const z = view === 'comparison' ? 0 : data.zurich.position.z * mapFactor;
+      placedBounds.min.set(x - radius, 0, z - radius);
+      placedBounds.max.set(x + radius, top, z + radius);
+      fitBounds.union(placedBounds);
+    }
+    return fitBounds;
+  }
+
+  function fittedZoom(bounds, target, orientation, storyFocus = false) {
+    const { right, top, bottom } = workspaceViewport();
+    fitDirection.copy(sideRequested ? sideDirection : orientation);
+    const viewport = {
+      width: Math.max(.36, 1 - (storyFocus ? Math.min(width * .32, 305) : right) / width) * .90,
+      height: Math.max(.32, 1 - (storyFocus ? 160 : top + bottom) / height) * .88,
+    };
+    return Math.min(controls.maxZoom, boundsZoom(bounds, target, fitDirection, halfHeight,
+      width / height, viewport, sideRequested ? Infinity : cameraDistance));
+  }
+
   function frameCamera(blend) {
     if (!framing) return false;
-    const aspect = width / height;
-    const focus = framing === 'focus' && centers.get(selected);
-    desiredTarget.copy(focus || origin);
-    if (!focus && mode === 'comparison') desiredTarget.x = -spacing / 2;
-    desiredTarget.y += stackBounds.top * .33;
+    const focus = framing === 'focus' && centers.has(selected);
+    const bounds = cameraBounds(mode, focus ? selected : null);
+    bounds.getCenter(desiredTarget);
+    const goalDirection = mode === 'comparison' ? rowView : mapView;
+    direction.copy(camera.position).sub(controls.target).normalize();
+    const turnCamera = framing === 'reset';
+    const goalZoom = fittedZoom(bounds, desiredTarget, turnCamera ? goalDirection : direction);
     oldTarget.copy(controls.target);
     controls.target.lerp(desiredTarget, blend);
     camera.position.add(controls.target).sub(oldTarget);
 
-    const goalZoom = focus
-      ? halfHeight / Math.max((stackBounds.radius + 0.4) / (aspect * 0.83), stackBounds.top + 0.85)
-      : overviewZoom(mode, aspect);
     camera.zoom += (goalZoom - camera.zoom) * blend;
 
-    const goalDirection = mode === 'comparison' ? rowView : mapView;
-    direction.copy(camera.position).sub(controls.target).normalize();
-    const turnCamera = framing === 'reset';
     if (turnCamera) {
       turn.setFromUnitVectors(direction, goalDirection);
       direction.applyQuaternion(easedTurn.identity().slerp(turn, blend));
@@ -290,15 +328,16 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     const glaciersVisible = stockProgress > 0 || seasonalProgress > 0;
     boundary.fade(glaciersVisible ? 1 - progress : 0);
     const rowAlpha = narrative ? narrative.frame === 'comparison' ? revealGlaciers(narrative.fit) : 0 : 1;
-    stockGrid.place(mapCubeSize, layout, glaciersVisible ? progress * rowAlpha * .31 : 0);
+    stockGrid.place(mapCubeSize, layout, glaciersVisible ? progress * rowAlpha * .27 : 0);
     const country = narrative?.frame === 'switzerland' ? narrative.fit : narrative?.frame === 'comparison' ? 1 : 0;
     const resident = narrative?.frame === 'individual' ? 1 : narrative?.frame === 'city' ? 1 - narrative.fit : 0;
     residentGrid.place(mapCubeSize, layout, resident);
     cityGrid.place(mapCubeSize, layout, narrative ? (1 - country) * (1 - resident) * .67 : 0);
     countryGrid.place(mapCubeSize, layout, narrative ? country * (1 - rowAlpha) * .56 : 0);
     outlines.reset();
+    outlines.color(narrative?.frame === 'individual' ? waterFaces[2] : '#8cc9f1');
 
-    const cityX = -spacing * data.glacierCount / 2;
+    const cityX = waterX = -spacing * data.glacierCount / 2;
     const rowShift = spacing / 2;
     formations.forEach(({ id, position }, index) => {
       const center = centers.get(id) ?? new Vector3();
@@ -308,11 +347,15 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       mapGrids[index].place(mapCubeSize, layout, glaciersVisible ? (1 - progress) * .38 : 0, center.x, center.z);
     });
     const storyRegion = narrative ? storyWaterRegion(width, height) : null;
+    const storyFocus = narrative?.frame === 'comparison' && selected && narrative.fit > .65;
+    storyFocusMix = advanceLayout(storyFocusMix, Number(Boolean(storyFocus)), elapsed, reducedMotion.matches);
     const frameMix = narrative?.frame === 'comparison' ? narrative.fit : 0;
     let moving = false;
     waterMesh.count = zurichMesh.count = 0;
-    const waterVolume = narrative?.water ?? data.swiss.volume;
+    const waterVolume = narrative ? narrative.water : data.swiss.volume;
     const cityVisible = narrative ? 1 : Math.min(1, progress * 2);
+    const residentFill = narrative?.frame === 'individual' ? revealBetween(narrative.fill, 0, .3) : 1;
+    residentDatum.fade(1 - residentFill);
     if (narrative) {
       const { frame, fit } = narrative;
       const aspect = storyRegion.width / storyRegion.height;
@@ -337,39 +380,61 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       camera.lookAt(controls.target);
       const viewportScale = height / storyRegion.height;
       const half = from * viewportScale * (to / (from * viewportScale)) ** fit;
-      const viewHalf = comparing ? half : from * (to / from) ** fit;
+      let viewHalf = comparing ? half : from * (to / from) ** fit;
       camera.zoom = halfHeight / (comparing ? half : viewHalf * viewportScale);
+      if (comparing && sideRequested && storyFocusMix === 0) {
+        const bounds = cameraBounds('comparison', null);
+        bounds.getCenter(desiredTarget);
+        const sideFit = revealBetween(fit, .45, 1);
+        const zoom = fittedZoom(bounds, desiredTarget, direction, true);
+        controls.target.lerp(desiredTarget, sideFit);
+        camera.zoom *= (zoom / camera.zoom) ** sideFit;
+        camera.position.copy(direction).multiplyScalar(cameraDistance).add(controls.target);
+        camera.lookAt(controls.target);
+      }
+      if (storyFocusMix > 0 && storyAnchor && centers.has(storyAnchor)) {
+        const bounds = cameraBounds('comparison', storyAnchor);
+        bounds.getCenter(desiredTarget);
+        controls.target.lerp(desiredTarget, storyFocusMix);
+        const focusZoom = fittedZoom(bounds, desiredTarget, direction, true);
+        camera.zoom *= (focusZoom / camera.zoom) ** storyFocusMix;
+        viewHalf = halfHeight / camera.zoom;
+        camera.position.copy(direction).multiplyScalar(cameraDistance).add(controls.target);
+        camera.lookAt(controls.target);
+      }
       const logicalHeight = comparing ? height : storyRegion.height;
       const logicalWidth = comparing ? width : storyRegion.width;
       interaction?.apply(camera, direction, controls.target, cameraDistance, viewHalf, logicalWidth, logicalHeight);
       waterCenter.set(comparing ? cityX * fit : 0, 0, 0);
-      moving = layout !== layoutTarget;
+      moving = layout !== layoutTarget || storyFocusMix !== Number(Boolean(storyFocus));
     } else {
       moving = frameCamera(blend);
       moving = controls.update() || moving || mixture !== goal || layout !== layoutTarget;
       waterCenter.set(cityX, 0, 0);
       const { x, z } = data.zurich.position;
-      zurichCenter.set(x * mapFactor * (1 - progress) + (cityX - spacing) * progress, 0, z * mapFactor * (1 - progress));
+      zurichCenter.set(x * mapFactor, 0, z * mapFactor);
     }
     projectViewport(narrative ? frameMix : 1, storyRegion, 1 - frameMix);
     updateDisplayCamera();
-    if (cityVisible > 0) {
+    if (cityVisible > 0 && waterVolume !== null) {
       const cells = measureCubes(waterVolume, mapVolumePerCube, Infinity);
       if (narrative?.frame === 'individual' && !cells.slots) outlines.push(0, mapCubeSize / 2, 0, mapCubeSize);
+      const opacity = cityVisible * residentFill;
       for (const material of waterMaterials) {
-        material.opacity = cityVisible;
-        material.transparent = cityVisible < 1;
-        material.depthWrite = cityVisible === 1;
+        material.opacity = opacity;
+        material.transparent = opacity < 1;
+        material.depthWrite = opacity === 1;
       }
       drawWater(waterMesh, cells, waterCenter, cityVisible > .9);
     }
-    if (!narrative) drawWater(zurichMesh, data.zurich, zurichCenter, true);
+    if (!narrative && mode === 'map') drawWater(zurichMesh, data.zurich, zurichCenter, true);
     moving ||= support !== Number(showIceStock);
     camera.updateMatrixWorld();
 
     renderMeshes.forEach(mesh => { mesh.count = 0; });
     let anchor;
     const tops = new Map();
+    for (const bounds of envelopes.values()) bounds.makeEmpty();
     for (const [key, pile] of piles) {
       const { glacier, season, sign, target } = pile;
       const stock = season === 2;
@@ -412,9 +477,14 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
           const point = projectAnchor(transform.position, displayCamera, width, height);
           if (point && (!anchor || point.x > anchor.x)) anchor = point;
         }
+        let envelope = envelopes.get(glacier.id);
+        if (!envelope) envelopes.set(glacier.id, envelope = new Box3());
+        const edge = mapCubeSize / 2;
+        envelope.expandByPoint(centerScratch.set(x - edge, mount + y - fill / 2, z - edge));
+        envelope.expandByPoint(centerScratch.set(x + edge, mount + y + fill / 2, z + edge));
         transform.updateMatrix();
         owners.get(mesh)[mesh.count] = glacier.id;
-        tint.set(activeInspection && !emphasizing ? "#8f9eae" : focused && selected !== glacier.id ? "#a6b6c2" : "#ffffff");
+        tint.set(spotlight && spotlight !== glacier.id ? "#a9bacb" : activeInspection && !emphasizing ? "#8f9eae" : focused && selected !== glacier.id ? "#a6b6c2" : "#ffffff");
         mesh.setColorAt(mesh.count,tint);
         mesh.setMatrixAt(mesh.count++, transform.matrix);
         if (sign > 0) tops.set(glacier.id, Math.max(tops.get(glacier.id) ?? 0, mount + y + fill / 2));
@@ -442,9 +512,16 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     const waterLabel = (!narrative || narrative.frame === 'comparison' && narrative.fit === 1) && cityVisible > .75 && waterMesh.count
       ? projectAnchor(waterCenter, displayCamera, width, height) : null;
     const cityLabel = zurichMesh.count ? projectAnchor(zurichCenter, displayCamera, width, height) : null;
+    pickAnchors.length = 0;
     drawLabels(formations.map(({ id }) => {
       projected.copy(centers.get(id));
       projected.y = tops.get(id) ?? 0;
+      const envelope = envelopes.get(id);
+      if (envelope && !envelope.isEmpty()) {
+        envelope.getCenter(centerScratch).add(centers.get(id));
+        const anchor = projectAnchor(centerScratch, displayCamera, width, height);
+        if (anchor) pickAnchors.push({ id, ...anchor });
+      }
       projected.project(displayCamera);
       return { id, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2, depth: projected.z };
     }), width, height, glaciersVisible, waterLabel, cityLabel);
@@ -543,17 +620,22 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
-    if (!interacted && !narrative) framing = focused ? 'focus' : 'reset';
+    if (!interacted && !narrative && !framing) framing = focused ? 'focus' : 'fit';
     animate();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   let interacted = false, focused = false;
+  const inputLifetime = new AbortController();
   controls.addEventListener('change', animate);
-  controls.addEventListener('start', () => {
+  function interruptFraming() {
     interacted = true;
     framing = undefined;
-  });
+  }
+  controls.addEventListener('start', interruptFraming);
+  canvas.addEventListener('keydown', event => {
+    if (controls.enabled && event.key.startsWith('Arrow')) interruptFraming();
+  }, { capture: true, signal: inputLifetime.signal });
   function reframe(next) {
     interacted = false;
     framing = next;
@@ -561,6 +643,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   }
 
   function dispose() {
+    inputLifetime.abort();
     unsubscribe?.();
     reducedMotion.removeEventListener('change', animate);
     document.removeEventListener('visibilitychange', updateAmbient);
@@ -570,6 +653,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     cancelAnimationFrame(frame);
     boundary.dispose();
     residentGrid.dispose();
+    residentDatum.dispose();
     cityGrid.dispose();
     countryGrid.dispose();
     stockGrid.dispose();
@@ -595,7 +679,13 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     picker.set(rayStart, rayEnd.sub(rayStart).normalize());
     const hit = picker.intersectObjects(renderMeshes, false).find(({ object, point }) =>
       !object.material[0].clippingPlanes || object.material[0].clippingPlanes[0].distanceToPoint(point) >= -0.000001);
-    return hit && { id: owners.get(hit.object)[hit.instanceId], component: hit.object.userData.component };
+    if (hit) return { id: owners.get(hit.object)[hit.instanceId], component: hit.object.userData.component };
+    let nearest, distance = 22;
+    for (const anchor of pickAnchors) {
+      const delta = Math.hypot(anchor.x - (event.clientX - rect.left), anchor.y - (event.clientY - rect.top));
+      if (delta < distance) { distance = delta; nearest = anchor; }
+    }
+    return nearest && { id: nearest.id };
 
   }
   function labelCamera() {
@@ -607,8 +697,11 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
   return {
     show, dispose, pick,
     inspect(part) { inspection = part; animate(); },
+    highlight(id) { spotlight = id; animate(); },
+    resolveStoryFocus() { if (narrative?.frame === 'comparison' && selected) storyFocusMix = 1; },
     setSideView(value) {
       sideRequested = value;
+      if (!narrative && !interacted) framing = focused ? 'focus' : 'fit';
       labelCamera();
       controls.enabled = visible && !narrative && !sideRequested;
       animate();
@@ -661,8 +754,9 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
         canvas.tabIndex = 0;
       }
       if (previousPose && active) {
+        storyFocusMix = 0;
         for (const pile of piles.values()) pile.progress = Array(pile.target).fill(1);
-        framing = 'reset';
+        framing = focused ? 'focus' : 'reset';
       }
       if (narrative) draw(0);
       updateAmbient();
@@ -675,6 +769,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     },
     focus(id, zoom = true) {
       selected = id;
+      if (id) storyAnchor = id;
       focused = Boolean(id) && zoom;
       reframe(focused ? 'focus' : 'reset');
     },

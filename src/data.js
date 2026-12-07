@@ -27,7 +27,9 @@ function readTable(source, anchor, fields, metadataRows = 0) {
   });
   return rows.slice(header + 1 + metadataRows)
     .filter(row => row.some(cell => cell.trim()))
-    .map(row => Object.fromEntries(columns.map(([key, index]) => [key, row[index]])));
+    .map(row => Object.fromEntries(columns.map(([key, index]) => [
+      key, key === 'attribution' ? row.slice(index).join(',').trim() : row[index],
+    ])));
 }
 
 export function parseGlacierBalances(source, selection = glaciers) {
@@ -35,28 +37,35 @@ export function parseGlacierBalances(source, selection = glaciers) {
   const rows = readTable(source, 'glacier name', {
     glacierId: 'glacier id',
     endDate: 'end date of observation',
+    startDate: 'start date of observation',
+    winterEnd: 'end date of winter observation',
     winter: 'winter mass balance',
     summer: 'summer mass balance',
     annual: 'annual mass balance',
     area: 'glacier area',
+    attribution: 'observer',
   }, 2);
   const selected = new Set(selection.map(glacier => glacier.id));
   const seen = new Set();
   return rows.filter(row => selected.has(row.glacierId)).map(row => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.endDate ?? '')) {
-      throw new Error(`Invalid observation date for ${row.glacierId}`);
+    const year = Number(row.endDate?.slice(0, 4));
+    if (!Number.isInteger(year) || row.endDate !== `${year}-09-30` ||
+      row.startDate !== `${year - 1}-10-01` || row.winterEnd !== `${year}-04-30`) {
+      throw new Error(`Invalid fixed-date period for ${row.glacierId}`);
     }
-    const year = Number(row.endDate.slice(0, 4));
     const key = `${row.glacierId}/${year}`;
     if (seen.has(key)) throw new Error(`Duplicate glacier observation: ${key}`);
     seen.add(key);
+    const area = number(row.area, 'glacier area');
+    if (area !== null && area <= 0) throw new Error(`Nonpositive glacier area for ${key}`);
     return {
       glacierId: row.glacierId,
       year,
       winter: number(row.winter, 'winter balance'),
       summer: number(row.summer, 'summer balance'),
       annual: number(row.annual, 'annual balance'),
-      area: number(row.area, 'glacier area'),
+      area,
+      attribution: row.attribution || null,
     };
   }).sort((a, b) => a.year - b.year);
 }
@@ -97,5 +106,5 @@ export function litresToCubicMetres(litres) {
 }
 
 export function waterEquivalentVolume(balance, area) {
-  return balance == null || area == null ? null : balance * area * 1000;
+  return Number.isFinite(balance) && Number.isFinite(area) && area > 0 ? balance * area * 1000 : null;
 }

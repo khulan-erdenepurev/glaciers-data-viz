@@ -1,11 +1,12 @@
-import { addCubeGrid, addPartialOutlines } from './grid-render.js';
+import { addCellDatum, addCubeGrid, addPartialOutlines } from './grid-render.js';
 import { residentCameraDistance, residentCameraHalfHeight, storyWaterRegion, viewDirection } from './camera-framing.js';
 import { waterCubeEdge } from './measurement-scale.js';
 import { reliefSections } from './aletsch-wire.js';
+import { waterFaces } from './season-materials.js';
 import { Scene, Group, PerspectiveCamera, BufferGeometry, Float32BufferAttribute, ShaderMaterial, DoubleSide,
   Mesh, LineSegments, LineBasicMaterial, Vector2, Vector3 } from 'three';
 import relief from './assets/aletsch-relief.json' with { type: 'json' };
-import { revealBetween as ease } from './narrative-handoff.js';
+import { residentHandoff, revealBetween as ease } from './narrative-handoff.js';
 
 export const openingStops = ['opening','aletsch','storage','human-scale'];
 
@@ -36,13 +37,15 @@ export function mountPrologue(root, renderer, interaction, residentStage, format
   const sections = new LineSegments(sectionGeometry, wire);
   group.add(sections);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const target = new Vector3(), direction = new Vector3(), anchor = new Vector3();
+  const target = new Vector3(), direction = new Vector3();
   const size = new Vector2();
   const bridgeScene = new Scene();
   const bridgeCamera = new PerspectiveCamera(33, 1, residentCameraDistance / 4, residentCameraDistance * 2);
   const bridgeTarget = new Vector3();
   const grid = addCubeGrid(bridgeScene, 21, 19, true);
+  const datum = addCellDatum(bridgeScene, waterCubeEdge, waterFaces[2]);
   const outline = addPartialOutlines(bridgeScene, 1);
+  outline.color(waterFaces[2]);
   outline.push(0, waterCubeEdge / 2, 0, waterCubeEdge);
   outline.finish();
   let current = null;
@@ -50,6 +53,7 @@ export function mountPrologue(root, renderer, interaction, residentStage, format
   if (import.meta.hot) import.meta.hot.dispose(() => {
     unsubscribe?.();
     grid.dispose();
+    datum.dispose();
     outline.dispose();
     geometry.dispose();
     sectionGeometry.dispose();
@@ -84,7 +88,7 @@ export function mountPrologue(root, renderer, interaction, residentStage, format
     if (size.x !== width || size.y !== height) renderer.setSize(width, height, false);
     renderer.setViewport(0, 0, width, height);
     camera.aspect=width/height;
-    const enter=ease(t,1.1,2.15), depart=ease(t,2.15,3.8);
+    const enter=ease(t,1.1,2.15), depart=ease(t,2.15,3.03);
     const distance = (width < 650 ? 47 : 32) * (1 - enter) + 12 * enter - depart * 7;
     camera.position.set(distance * .22 + 2.2 * enter, distance * .76 - 5.8 * enter, distance);
     target.set(-2.4 * enter, -.6 * enter, -1.2 * enter);
@@ -95,35 +99,24 @@ export function mountPrologue(root, renderer, interaction, residentStage, format
     interaction?.apply(camera, direction.normalize(), target, radius, radius * .31, width, height);
     camera.updateProjectionMatrix();
     group.rotation.y=-.48+.55*ease(t,.15,1.85);
-    const bridge = reduced.matches ? 0 : ease(progress, 3.03, 4);
-    const contraction = .06 ** bridge;
-    group.scale.set(contraction, 1.6 * contraction, contraction);
-    group.position.set(0, 0, 0);
-    let region;
-    if (bridge > 0) {
-      const host = stage.getBoundingClientRect();
-      const resident = residentStage.getBoundingClientRect();
-      const view = storyWaterRegion(resident.width, resident.height);
-      region = { x: resident.left + view.x - host.left,
-        y: host.bottom - (resident.top + view.y + view.height),
-        width: view.width, height: view.height };
-      camera.updateMatrixWorld();
-      // Follow the resident cell's screen position as the relief wire contracts.
-      const depth = anchor.copy(target).project(camera).z;
-      anchor.set(2 * (region.x + region.width / 2) / width - 1,
-        2 * (region.y + region.height / 2) / height - 1, depth).unproject(camera);
-      group.position.copy(anchor).multiplyScalar(bridge);
-    }
+    group.scale.y = 1.6;
+    const handoff = residentHandoff(t);
     ice.uniforms.opacity.value=ease(t,.12,.9)*(1-ease(t,1.38,1.96));
     surface.visible = ice.uniforms.opacity.value > .001;
-    wire.opacity = .43 * ease(t, 1.27, 1.98) * (1 - ease(t, 3.26, 3.94));
+    wire.opacity = .43 * ease(t, 1.27, 1.98) * handoff.wire;
     sections.visible = wire.opacity > .001;
-    canvas.dataset.openingBridge = bridge.toFixed(4);
+    canvas.dataset.openingBridge = handoff.grid.toFixed(4);
     delete canvas.dataset.waterVolume;
     canvas.removeAttribute('data-water-filling');
     renderer.render(scene,camera);
-    const gridOpacity = ease(bridge, .12, 1);
-    if (gridOpacity && region.width && region.height) {
+    if (handoff.grid > 0) {
+      const host = stage.getBoundingClientRect();
+      const resident = residentStage.getBoundingClientRect();
+      const view = storyWaterRegion(resident.width, resident.height);
+      const region = { x: resident.left + view.x - host.left,
+        y: host.bottom - (resident.top + view.y + view.height),
+        width: view.width, height: view.height };
+      if (!region.width || !region.height) return;
       const aspect = region.width / region.height;
       const half = residentCameraHalfHeight(waterCubeEdge, aspect);
       bridgeCamera.aspect = aspect;
@@ -134,8 +127,9 @@ export function mountPrologue(root, renderer, interaction, residentStage, format
       bridgeCamera.lookAt(bridgeTarget);
       interaction?.apply(bridgeCamera, viewDirection, bridgeTarget, residentCameraDistance, half, region.width, region.height);
       bridgeCamera.updateProjectionMatrix();
-      grid.place(waterCubeEdge, Number(formationMode.current === 'tower'), gridOpacity);
-      outline.opacity(ease(bridge, .42, 1));
+      grid.place(waterCubeEdge, Number(formationMode.current === 'tower'), handoff.grid);
+      datum.fade(handoff.outline);
+      outline.opacity(handoff.outline);
       // Both scenes use the same canvas. Draw the destination in the exact
       // viewport and camera it will inherit when the resident chapter activates.
       const clear = renderer.autoClear;

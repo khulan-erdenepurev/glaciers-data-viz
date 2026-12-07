@@ -10,8 +10,8 @@
     <main>
       <nav><a href="./index.html">← Glacier Atlas</a></nav>
       <h1>Historical glacier mass balance</h1>
-      <p>Fixed-date observations in millimetres of water equivalent (mm w.e.). All panels use the same scales. Breaks in lines indicate missing observations.</p>
-      <p id="status" role="status">Loading glacier observations…</p>
+      <p><a href="https://doi.glamos.ch/data/massbalance/massbalance_2025_r2025.html">GLAMOS fixed-date estimates, release 2025</a>, in millimetres of water equivalent (mm w.e.). Some years are reconstructed. Panels share scales and lines break at missing records.</p>
+      <p id="status" role="status">Loading glacier estimates…</p>
       <ul class="legend" aria-label="Chart legend">
         <li><span class="winter">●</span> Winter</li>
         <li><span class="summer">■</span> Summer</li>
@@ -19,12 +19,12 @@
       </ul>
       <div id="charts"></div>
       <section aria-labelledby="observations-title">
-        <h2 id="observations-title">Exact observations</h2>
+        <h2 id="observations-title">Source values</h2>
         <label for="glacier">Glacier</label>
         <select id="glacier" disabled></select>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="table-caption">
           <table>
-            <caption id="table-caption">Glacier observations</caption>
+            <caption id="table-caption">Glacier records</caption>
             <thead>
               <tr>
                 <th scope="col">End year</th>

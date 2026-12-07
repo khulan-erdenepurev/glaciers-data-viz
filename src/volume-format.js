@@ -7,8 +7,11 @@ const compactFormats = [false, true].map(signed => new Intl.NumberFormat('en', {
 
 export function volumeUnits(volume, { signed = false, exact = false, words = false } = {}) {
   if (!Number.isFinite(volume)) return ['Unavailable', ''];
-  const primary = !exact && Math.abs(volume) >= 1e6 ? compactFormats[+signed] : formats[+signed];
-  const litres = Number((volume * 1000).toFixed(3));
+  // Fixed-date balance × area resolves to 0.01 m³. Round only the display
+  // value, before converting to litres, so both labels use the same basis.
+  const cubicMetres = Number(volume.toFixed(2));
+  const primary = !exact && Math.abs(cubicMetres) >= 1e6 ? compactFormats[+signed] : formats[+signed];
+  const litres = Math.round(cubicMetres * 1000);
   const secondary = !exact && Math.abs(litres) >= 1e6 ? compactFormats[+signed] : formats[+signed];
   function format(formatter, amount) {
     const result = formatter.format(amount);
@@ -16,7 +19,7 @@ export function volumeUnits(volume, { signed = false, exact = false, words = fal
     return result.replace(/([KMBT])$/, unit => ({ K: ' thousand', M: ' million', B: ' billion', T: ' trillion' })[unit])
       .replace(/^-/, '−');
   }
-  return [format(primary, volume) + ' m³', format(secondary, litres) + ' litres'];
+  return [format(primary, cubicMetres) + ' m³', format(secondary, litres) + ' litres'];
 }
 
 export function dualVolume(volume, options) {

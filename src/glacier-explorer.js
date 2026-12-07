@@ -1,3 +1,4 @@
+import { zurichEstimateBasis, zurichIndicatorSource } from './annual-water.js';
 import { connectInspection } from './inspection-leader.js';
 import { encodeIceStock } from './ice-stock.js';
 import { mapSeasons } from './geographic-explorer-data.js';
@@ -8,7 +9,7 @@ import { bindFormationToggle, bindIceStockToggle } from './formation-mode.js';
 import { glaciers } from './data.js';
 import { municipalContext, nearestObservation, seasonalBalance, seasonalScale } from './seasonal-balance.js';
 
-const number = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6 });
+const number = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 3 });
 const areaFormat = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 8 });
 const signed = new Intl.NumberFormat('en-CH', { maximumFractionDigits: 6, signDisplay: 'exceptZero' });
 const hydroYear = year => `${year - 1}/${String(year).slice(-2)}`;
@@ -23,6 +24,7 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
   const y = scaleLinear().domain([Math.min(0, ...annual), Math.max(0, ...annual)]).nice().range([74, 8]);
   const x = scaleLinear().range([58, 794]);
   let records;
+  let coverageSummary;
   let record;
   let selectedYear = 2025;
   let component, hover;
@@ -74,30 +76,33 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
       const label = start === end ? String(start) : `${start}–${end}`;
       gaps.push(label);
       if (x(end) - x(start) > 90) timeline.append('text').attr('x', x((start + end) / 2))
-        .attr('y', 58).attr('text-anchor', 'middle').text('No observations');
+        .attr('y', 58).attr('text-anchor', 'middle').text('No records');
     });
     for (const tick of new Set([first, last])) timeline.append('text').attr('x', x(tick))
       .attr('y', 94).attr('text-anchor', 'middle').text(tick);
     timeline.append('line').attr('class', 'selected-year').attr('y1', 3).attr('y2', 78);
-    get('year-coverage').textContent = `${first}–${last} · ${records.length} observed end years. ${gaps.length
+    coverageSummary = `${first}–${last} · ${records.length} fixed-date end years. ${gaps.length
       ? 'Missing: ' + gaps.join(', ') + '.' : 'Continuous annual coverage.'}`;
   }
 
   function updateContext() {
     const { water, ratio } = municipalContext(zurich, seasonalBalance(record).annual);
     const amount = water.volumeM3 === null ? 'Zürich municipality volume unavailable'
-      : `Zürich · ${dualVolume(water.volumeM3)} estimated annual water use`;
+      : `Zürich · ${dualVolume(water.volumeM3)} estimated municipal water use`;
     const comparison = ratio === null ? (record.annual >= 0 && record.annual !== null
       ? 'No annual glacier net loss in this year.' : 'Loss ratio unavailable.')
-      : `Annual glacier loss equals ${number.format(ratio)}× this consumption.`;
-    get('explorer-context').textContent = `${amount}. ${water.year} · ${water.scope} · ${water.measurementType}. ${water.warning} ${comparison}`;
-    get('explorer-water-source').href = water.source.url;
+      : `Annual net loss is about ${number.format(ratio)}× the Zürich estimate by volume.`;
+    get('explorer-context').textContent = `${amount}. ${zurichEstimateBasis}. This benchmark stays fixed across glacier years. ${comparison}`;
+    get('explorer-water-source').href = zurichIndicatorSource;
   }
 
-  function showYear(next) {
+  function showYear(next, requestedYear = next.year) {
     record = next;
     selectedYear = next.year;
     year.value = String(selectedYear);
+    const fallback = requestedYear === next.year ? '' :
+      `No record for ${hydroYear(requestedYear)}. Showing ${hydroYear(next.year)}, the nearest available year. `;
+    get('year-coverage').textContent = fallback + coverageSummary;
     get('year-back').disabled = next === records[0];
     get('year-forward').disabled = next === records.at(-1);
     const { winter, summer, annual } = seasonalBalance(next);
@@ -107,7 +112,7 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
     }
     renderVolume(get('explorer-net'), annual, { signed: true });
     get('explorer-scale').textContent = `Glacier area ${next.area === null ? 'unavailable' : areaFormat.format(next.area) + ' km²'}`;
-    get('explorer-measurement').textContent = `${hydroYear(next.year)} · Area ${next.area ?? 'unavailable'} km² · Annual net (winter + summer) ${value(next.annual, 'mm w.e.')}, or ${dualVolume(annual, { exact: true, signed: true })}. Winter ${dualVolume(winter.volume, {exact: true, signed: true})}. Summer ${dualVolume(summer.volume, {exact: true, signed: true})}.`;
+    get('explorer-measurement').textContent = `${hydroYear(next.year)} · Area ${next.area === null ? 'unavailable' : next.area + ' km²'} · Annual net (winter + summer) ${value(next.annual, 'mm w.e.')}, or ${dualVolume(annual, { exact: true, signed: true })}. Winter ${dualVolume(winter.volume, {exact: true, signed: true})}. Summer ${dualVolume(summer.volume, {exact: true, signed: true})}.`;
     get('explorer-remainders').textContent = [['Winter', winter], ['Summer', summer]].map(([name, { cubes }]) =>
       name + (cubes ? `: ${cubes.count} whole cubes, ${dualVolume(cubes.remainder, { exact: true })} shown as a partial cube.` : ': volume unavailable.')).join(' ');
     timeline.selectAll('rect').classed('is-selected', r => r.year === selectedYear);
@@ -123,7 +128,7 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
     records = byGlacier.get(glacier.value);
     year.replaceChildren(...records.map(r => new Option(hydroYear(r.year), r.year)));
     drawHistory();
-    showYear(nearestObservation(records, selectedYear));
+    showYear(nearestObservation(records, selectedYear), selectedYear);
   }
 
   let lastProbe = -Infinity;
@@ -157,7 +162,7 @@ export function mountGlacierExplorer({ get, observations, zurich, scene, signal,
   function pause() {
     clearInterval(timer);
     timer = undefined;
-    play.textContent = 'Play observations';
+    play.textContent = 'Play years';
   }
   play.addEventListener('click', () => {
     if (timer) return pause();

@@ -5,6 +5,24 @@ export const viewDirection = new Vector3(6, 3.1, 9).normalize();
 export const viewRight = new Vector3().crossVectors(new Vector3(0, 1, 0), viewDirection).normalize();
 export const viewUp = new Vector3().crossVectors(viewDirection, viewRight).normalize();
 
+export function boundsZoom(bounds, target, direction, halfHeight, aspect, viewport, distance = Infinity) {
+  const right = new Vector3(direction.z, 0, -direction.x).normalize();
+  const up = new Vector3().crossVectors(direction, right);
+  const offset = new Vector3();
+  let width = 0, height = 0;
+  for (const x of [bounds.min.x, bounds.max.x]) {
+    for (const y of [bounds.min.y, bounds.max.y]) {
+      for (const z of [bounds.min.z, bounds.max.z]) {
+        offset.set(x, y, z).sub(target);
+        const perspective = 1 / Math.max(.4, 1 - offset.dot(direction) / distance);
+        width = Math.max(width, Math.abs(offset.dot(right)) * perspective);
+        height = Math.max(height, Math.abs(offset.dot(up)) * perspective);
+      }
+    }
+  }
+  return halfHeight / Math.max(width / (aspect * viewport.width), height / viewport.height, .01);
+}
+
 export function pileFrame(slots, count, size, aspect, { right: horizontal = viewRight, up: vertical = viewUp } = {}) {
   const radiusX = size / 2 * (Math.abs(horizontal.x) + Math.abs(horizontal.y) + Math.abs(horizontal.z));
   const radiusY = size / 2 * (Math.abs(vertical.x) + Math.abs(vertical.y) + Math.abs(vertical.z));

@@ -31,7 +31,7 @@
     <a class="continue-story" data-atlas-link href="#aletsch"><span aria-hidden="true">↓</span> Scroll to continue</a>
     <main>
       <h1 class="visually-hidden">Swiss glacier and water atlas</h1>
-      <p id="status" role="status">Loading observations…</p>
+      <p id="status" role="status">Loading GLAMOS records…</p>
       <div class="opening-stop" id="opening" aria-hidden="true"></div>
 <div class="opening-stop" id="aletsch" aria-hidden="true"></div>
 <div class="opening-stop" id="storage" aria-hidden="true"></div>
@@ -51,9 +51,9 @@
               <div>
                 <label for="explorer-year">Hydrological year</label>
                 <div class="explorer-year-controls">
-                  <button type="button" id="year-back" aria-label="Previous observation">‹</button>
+                  <button type="button" id="year-back" aria-label="Previous available year">‹</button>
                   <select id="explorer-year"></select>
-                  <button type="button" id="year-forward" aria-label="Next observation">›</button>
+                  <button type="button" id="year-forward" aria-label="Next available year">›</button>
                 </div>
               </div>
               <div class="net-result" aria-live="polite">
@@ -84,7 +84,7 @@
             </div>
           </div>
           <p id="cube-render-status" role="status"></p>
-          <section id="explorer-readings" hidden aria-label="Seasonal observations">
+          <section id="explorer-readings" hidden aria-label="Seasonal GLAMOS estimates">
             <div class="season-readings" aria-live="polite">
               <div><h3><i class="ice-sample"></i>Winter balance</h3><strong id="winter-value"></strong><small id="winter-specific"></small></div>
               <div><h3><i class="water-sample"></i>Summer balance</h3><strong id="summer-value"></strong><small id="summer-specific"></small></div>
@@ -99,19 +99,19 @@
             <div id="seasonal-legend" class="season-legend"></div>
             <p id="explorer-scale"></p>
             <figure class="history">
-              <figcaption><strong>Annual balance through time</strong><span>mm water equivalent</span><button id="season-play" type="button">Play observations</button></figcaption>
-              <svg id="explorer-timeline" viewBox="0 0 820 98" role="img" aria-label="Annual balance by observation end year"></svg>
+              <figcaption><strong>Annual balance through time</strong><span>mm water equivalent</span><button id="season-play" type="button">Play years</button></figcaption>
+              <svg id="explorer-timeline" viewBox="0 0 820 98" role="img" aria-label="Annual balance by hydrological end year"></svg>
               <p id="year-coverage"></p>
             </figure>
             <details>
               <summary>Measurement details and source</summary>
               <p id="explorer-measurement"></p>
               <p id="explorer-remainders"></p>
-              <p>Winter and summer show seasonal change in water equivalent. Glacier area converts each millimetre of balance over one km² into 1,000 m³ (1 million litres). These observations describe changes in stored mass. Remaining ice and river runoff are different quantities.</p>
-              <p>Source · GLAMOS fixed-date glacier mass balances, release 2025.</p>
+              <p>Winter and summer show seasonal change in water equivalent. Glacier area converts each millimetre of balance over one km² into 1,000 m³ (1 million litres). These estimates describe changes in stored mass. Seasonal layers are separate from modelled ice stock and do not measure runoff.</p>
+              <p><a href="https://doi.glamos.ch/data/massbalance/massbalance_2025_r2025.html">GLAMOS fixed-date estimates, release 2025</a> · Includes model-based reconstruction.</p>
             </details>
             <details>
-              <summary>Compare annual net loss with Zürich’s annual water use</summary>
+              <summary>Compare annual net loss with the Zürich municipal estimate</summary>
               <p id="explorer-context"></p>
               <a id="explorer-water-source">Municipal water source</a>
             </details>
@@ -124,7 +124,7 @@
             </section>
             <aside class="story-notes">
               <div class="story-legend cube-legend"><div id="cube-unit"></div><small id="unit-remainder"></small></div>
-              <label class="story-glacier-choice" hidden>Inspect glacier <select id="story-glacier"></select></label>
+              <label class="story-glacier-choice" hidden>Inspect glacier <select id="story-glacier"><option value="">All glaciers</option></select></label>
               <label class="stock-toggle story-stock-toggle" hidden><input type="checkbox" data-show-ice-stock role="switch" checked> Show ice stock</label>
               <button id="replay-water" type="button">Replay animation</button>
               <p id="cube-scale-note" aria-hidden="true"></p>
@@ -134,6 +134,7 @@
                   <p id="cube-accounting"></p>
                   <p id="water-definition" hidden><span id="water-provenance"></span> <a id="water-source">Water source</a></p>
                   <p id="story-stock-reading" hidden></p>
+                  <a id="story-balance-source" href="https://doi.glamos.ch/data/massbalance/massbalance_2025_r2025.html" hidden>GLAMOS fixed-date estimates, release 2025</a>
                   <div id="story-comparison-details"></div>
                 </div>
               </details>
@@ -163,9 +164,9 @@
               </a>
               <a href="#arena" data-atlas-link data-arena-detail>
                 <span class="mode-preview arena-preview" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-                <span><strong>Glacier Arena</strong><small>Compare five glaciers on a single scale across observed years.</small><b>Open glacier arena ↗</b></span>
+                <span><strong>Glacier Arena</strong><small>Compare five glaciers on a single scale across available years.</small><b>Open glacier arena ↗</b></span>
               </a>
-              <a href="./overview.html" class="observations-link">Historical observations ↗</a>
+              <a href="./overview.html" class="observations-link">Historical GLAMOS estimates ↗</a>
             </div>
           </details>
           <h2 id="geographic-title" tabindex="-1">Glacier Explorer</h2>
@@ -196,7 +197,7 @@
           <div class="geographic-labels"><svg aria-hidden="true"></svg></div>
           <p class="map-gestures">Drag to orbit · Scroll to zoom · Shift-drag to pan</p>
         </div>
-        <p data-map-fallback hidden>3D rendering is unavailable. Read the observations in Measurements.</p>
+        <p data-map-fallback hidden>3D rendering is unavailable. Read the estimates in Measurements.</p>
         <div class="geographic-scene-controls">
           <label class="map-selection" for="map-glacier">Glacier
             <select id="map-glacier"><option value="">All glaciers</option></select>
@@ -206,6 +207,7 @@
         <div class="geographic-inspector">
           <details class="map-selection-reading" aria-label="Selected glacier" hidden>
             <summary data-map-focus-name></summary>
+            <p class="glacier-focus-year" data-map-focus-year></p>
             <dl>
               <div><dt>Winter</dt><dd data-map-winter></dd><dd class="cube-remainder" data-map-winter-cubes></dd></div>
               <div><dt>Summer</dt><dd data-map-summer></dd><dd class="cube-remainder" data-map-summer-cubes></dd></div>
@@ -213,6 +215,11 @@
               <div><dt>Area</dt><dd data-map-area></dd></div>
               <div><dt>Modelled ice stock</dt><dd data-map-stock></dd></div>
             </dl>
+            <p class="glacier-focus-method"><a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date estimates, release 2025</a>. Ice stock is a separate, area-based estimate.</p>
+            <div class="glacier-focus-actions">
+              <button type="button" data-glacier-overview>Back to overview</button>
+              <a href="#glacier-map" data-atlas-link data-glacier-history hidden>Explore timeline ↗</a>
+            </div>
           </details>
           <details class="map-details">
             <summary>Measurements<span class="map-source-summary"> &amp; sources</span></summary>
@@ -221,13 +228,14 @@
               <p>Signed water-equivalent volumes in cubic metres and litres. Positive change extends above zero. Negative change extends below. Outlined cells show the remainder as a proportional fill.</p>
               <div class="table-scroll">
                 <table>
-                  <caption class="visually-hidden">Glacier measurements for the selected year</caption>
-                  <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual</th><th scope="col">Area (km²)</th><th scope="col">Modelled stock</th></tr></thead>
+                  <caption class="visually-hidden">GLAMOS estimates for the selected year</caption>
+                  <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual</th><th scope="col">Area (km²)</th><th scope="col">Approx. modelled stock</th></tr></thead>
                   <tbody></tbody>
                 </table>
               </div>
               <p class="geographic-sources">
-                <a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date mass balances, release 2025</a><br>
+                <a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date estimates, release 2025</a> · Includes modelled periods<br>
+                <a href="https://opendata.swiss/en/dataset/wasserverbrauch-pro-tag-und-kopf-liter/resource/e405521e-d9eb-415b-aa42-f9f4c3510c3e">Zürich municipal rate, 2023</a> · <a href="https://statistik.admin.ch/de/news/2026-0167">Permanent population, 2025</a> · <a href="https://dam-api.bfs.admin.ch/hub/api/dam/assets/36768514/master#page=2">Swiss public drinking-water production, 2024</a><br>
                 <a href="https://doi.org/10.18750/inventory.sgi2023.r2026">GLAMOS Swiss Glacier Inventory 2023</a><br>
                 <a href="https://www.swisstopo.admin.ch/en/landscape-model-swissboundaries3d">Boundary © swisstopo, swissBOUNDARIES3D</a>
               </p>
@@ -237,7 +245,13 @@
       </div>
       <section class="map-time" aria-labelledby="map-history-title">
         <div class="timeline-toolbar">
-          <h3 id="map-history-title">Annual net balance</h3>
+          <div class="timeline-clock">
+            <button data-play type="button"><span aria-hidden="true"></span><b>Play</b></button>
+            <div>
+              <h3 id="map-history-title">Glacier history</h3>
+              <output data-map-year aria-label="Year shown in 3D"></output>
+            </div>
+          </div>
           <div class="timeline-mode" role="group" aria-label="Timeline mode">
             <button type="button" data-history-mode="year" aria-pressed="true">Single year</button>
             <button type="button" data-history-mode="interval" aria-pressed="false">Interval</button>
@@ -247,41 +261,60 @@
             <button type="button" data-history-style="line" aria-pressed="false">Line</button>
           </div>
           <div class="timeline-actions">
-            <button type="button" data-history-expand aria-expanded="false">Expand</button>
+            <button data-restart type="button">Restart</button>
             <button type="button" data-history-archive aria-pressed="false">Full history</button>
-            <div data-history-playback>
-              <button data-restart type="button">Restart</button>
-              <button data-play type="button">Play</button>
-            </div>
+            <button type="button" data-history-expand aria-expanded="false">Expand</button>
           </div>
         </div>
         <div class="timeline-summary">
           <span data-history-value></span>
-          <button type="button" data-history-cumulative aria-pressed="true" hidden>Cumulative</button>
-          <output data-map-year aria-label="Year shown in 3D"></output>
+          <div class="timeline-interval" data-history-interval hidden aria-live="polite">
+            <div class="timeline-interval-total">
+              <span data-interval-period></span>
+              <strong data-interval-volume></strong>
+              <span data-interval-litres></span>
+            </div>
+            <div class="timeline-interval-meta">
+              <span data-interval-years></span>
+              <span data-interval-average></span>
+            </div>
+          </div>
+          <div class="timeline-line-key" data-line-key hidden>
+            <button type="button" data-line-toggle aria-pressed="false">Cumulative line</button>
+            <button type="button" data-line-info aria-label="About cumulative net balance" aria-expanded="false" aria-controls="timeline-line-note">ⓘ</button>
+            <p id="timeline-line-note" hidden>Cumulative net balance is the running sum of annual net balances across the period shown by the line. Missing and incomplete years are excluded.</p>
+          </div>
         </div>
         <div class="timeline-plot">
-          <input class="visually-hidden" type="range" step="1" data-history-year aria-label="Historical end year" aria-describedby="history-key">
           <input class="visually-hidden" type="range" step="1" data-history-start aria-label="Interval start year" aria-describedby="history-key" hidden>
           <input class="visually-hidden" type="range" step="1" data-history-end aria-label="Interval end year" aria-describedby="history-key" hidden>
           <span class="timeline-zero" aria-hidden="true">0</span>
-          <div class="timeline-track" aria-hidden="true">
+          <div class="timeline-track">
             <div class="timeline-band" hidden></div>
-            <div class="timeline-bars"></div>
-            <svg class="timeline-line" viewBox="0 0 100 100" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke"></path></svg>
-            <svg class="timeline-cumulative" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <div class="timeline-bars" role="group" aria-label="Annual balances. Use arrow keys to preview, then Enter to select."></div>
+            <svg class="timeline-cumulative" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <path class="timeline-cumulative-stroke" vector-effect="non-scaling-stroke"></path>
+              <path class="timeline-cumulative-hit" vector-effect="non-scaling-stroke"></path>
+            </svg>
+            <svg class="timeline-cumulative timeline-progress" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
               <path vector-effect="non-scaling-stroke"></path>
             </svg>
-            <span class="timeline-tip" hidden></span>
-            <span class="timeline-playhead"></span>
-            <span class="timeline-handle" data-edge="start" hidden></span>
-            <span class="timeline-handle" data-edge="end" hidden></span>
+            <span class="timeline-point" aria-hidden="true" hidden></span>
+            <span class="timeline-playhead" aria-hidden="true"></span>
+            <span class="timeline-handle" aria-hidden="true" data-edge="start" hidden></span>
+            <span class="timeline-handle" aria-hidden="true" data-edge="end" hidden></span>
           </div>
           <div class="timeline-cumulative-axis" aria-hidden="true">
             <span data-cumulative-max></span>
             <span>Cumulative<br>m³ w.e.</span>
             <span data-cumulative-min></span>
           </div>
+        </div>
+        <div class="timeline-tip" aria-hidden="true" hidden>
+          <strong data-tip-year></strong>
+          <span data-tip-annual></span>
+          <span data-tip-cumulative></span>
+          <small data-tip-coverage></small>
         </div>
         <div class="timeline-footer">
           <span data-first></span>
@@ -290,8 +323,8 @@
             <div class="timeline-evidence-sheet">
               <p data-history-coverage></p>
               <p data-history-gaps></p>
-              <p>Values above and below zero show net gains and losses. Lines break where complete observations are unavailable. Hollow marks indicate incomplete group coverage. Blank years have no usable observations. A solid dot at zero is an observed zero.</p>
-              <p>The cumulative line starts at zero before the first displayed year. It sums complete observed years, breaks at gaps and resumes with the observed total. Gains offset losses. It does not measure gross melt. GLAMOS specific balances are converted using the glacier area for each year.</p>
+              <p>Values above and below zero show net gains and losses. Lines break where complete records are unavailable. Hollow marks indicate incomplete group coverage. Blank years have no usable records. A solid dot at zero is a recorded zero.</p>
+              <p>Bars show annual balances. The cumulative line sums complete years from chart start in Single year mode or from the first selected year in Interval mode. Gains offset losses. The annual average divides the net change by the number of complete years used. Each year uses its GLAMOS glacier area. Some balances are reconstructed.</p>
               <a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date records, release 2025</a>
             </div>
           </details>
@@ -347,14 +380,14 @@
           <p>Signed seasonal change in water equivalent. <span id="arena-definition"></span></p>
           <details id="arena-exact"><summary>Exact volumes for this year</summary>
             <div class="table-scroll"><table>
-              <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual net</th><th scope="col">Modelled stock</th></tr></thead>
+              <thead><tr><th scope="col">Glacier</th><th scope="col">Winter</th><th scope="col">Summer</th><th scope="col">Annual net</th><th scope="col">Approx. modelled stock</th></tr></thead>
               <tbody></tbody>
             </table></div>
           </details>
           <details>
             <summary>Historical coverage and source</summary>
             <ul id="arena-histories"></ul>
-            <p><a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date glacier mass balances, release 2025</a> · Hydrological years ending through 2025.</p>
+            <p><a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date estimates, release 2025</a> · Includes model-based reconstruction. Hydrological years end in 2025 or earlier.</p>
           </details>
         </footer>
       </div>

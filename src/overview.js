@@ -14,12 +14,12 @@ try {
   renderCharts(document.querySelector('#charts'), glaciers, records);
   const valueCount = records.reduce((count, row) =>
     count + [row.winter, row.summer, row.annual].filter(value => value != null).length, 0);
-  status.textContent = `${records.length} glacier-year observations · ${valueCount} balance values. Accent diamonds indicate positive annual balance.`;
+  status.textContent = `${records.length} glacier-year estimates · ${valueCount} balance values. Accent diamonds indicate positive annual balance.`;
 
   function updateTable() {
     const glacier = glaciers.find(item => item.id === picker.property('value'));
     const observations = records.filter(row => row.glacierId === glacier.id).toReversed();
-    select('#table-caption').text(`${glacier.name} · ${observations.length} observed years`);
+    select('#table-caption').text(`${glacier.name} · ${observations.length} fixed-date years`);
     const rows = select('tbody').selectAll('tr').data(observations, row => row.year).join('tr').order();
     rows.selectAll('td').data(row => [
       row.year, balance(row.winter), balance(row.summer), balance(row.annual), row.area ?? 'Missing',
@@ -31,5 +31,5 @@ try {
   picker.property('disabled', false).on('change', updateTable);
   updateTable();
 } catch (error) {
-  status.textContent = `Glacier observations could not be displayed. ${error.message}`;
+  status.textContent = `Glacier estimates could not be displayed. ${error.message}`;
 }

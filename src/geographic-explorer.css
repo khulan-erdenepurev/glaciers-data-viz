@@ -144,6 +144,38 @@ html.atlas-workspace, .atlas-workspace body { overflow: hidden; overscroll-behav
 .map-selection-reading dl { margin: 0; padding: 0 .78rem .62rem; display: grid; grid-template-columns: repeat(2, auto); gap: .45rem .8rem; }
 .map-selection-reading dt { color: var(--muted); font-size: .69rem; }
 .map-selection-reading dd { font: 600 .72rem var(--mono); margin: .12em 0 0; }
+.map-selection-reading :is(.glacier-focus-year, .glacier-focus-method, .glacier-focus-actions) {
+  margin: 0;
+  padding: .3rem .78rem .55rem;
+  color: var(--muted);
+  font-size: .72rem;
+}
+.glacier-focus-year { font-family: var(--mono); }
+.glacier-focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.glacier-focus-method a, .glacier-focus-actions a { color: var(--accent); }
+.geographic-labels button[data-hover-glacier] { background: #263f54; outline: 1px solid #a6cce5; cursor: pointer; }
+#story[data-chapter="comparison"] #cube-stage .geographic-stage canvas {
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+#story .map-selection-reading:not([hidden]) {
+  position: absolute;
+  z-index: 5;
+  right: calc(var(--gutter, 5vw) + min(17vw, 220px));
+  bottom: 3.4rem;
+  width: min(19rem, 26%);
+  max-height: 44dvh;
+  overflow: auto;
+}
+#story .map-selection-reading summary { padding: .45rem .78rem; cursor: pointer; }
+@media (max-width: 760px) {
+  #story .map-selection-reading:not([hidden]) {
+    right: var(--gutter, 5vw);
+    width: min(16rem, 67%);
+    bottom: 2.8rem;
+    max-height: 31dvh;
+  }
+}
 .geographic-inspector summary { padding: .45rem .72rem; cursor: pointer; }
 .map-details[open] { width: 100%; }
 .map-details-content { max-height: min(34dvh, 21rem); overflow: auto; overscroll-behavior: contain; padding: 0 .75rem .75rem; }

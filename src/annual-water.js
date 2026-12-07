@@ -2,6 +2,8 @@ import { litresToCubicMetres, waterUseLitres } from './data.js';
 import { cityConsumption } from './swiss-water.js';
 
 const zurichId = '0261';
+export const zurichIndicatorSource = 'https://opendata.swiss/en/dataset/wasserverbrauch-pro-tag-und-kopf-liter/resource/e405521e-d9eb-415b-aa42-f9f4c3510c3e';
+export const zurichEstimateBasis = '2023 municipal rate × 2025 permanent population × 365 days';
 
 export function findZurich(cities) {
   const municipality = cities.find(city => city.municipalityId === zurichId);
