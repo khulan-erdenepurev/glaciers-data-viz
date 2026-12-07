@@ -3,7 +3,7 @@ import { parseGlacierBalances } from '../src/data.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cumulativeNetBalance, netHistory, swissDrinkingWater, waterFillProgress, waterStoryPose } from '../src/atlas-story-data.js';
-import { annualBalancePath } from '../src/history-timeline.js';
+import { annualBalancePath, cumulativeHistory } from '../src/history-timeline.js';
 import { measureCubes } from '../src/cube-layout.js';
 import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
 
@@ -92,4 +92,17 @@ test('the line uses the annual zero baseline and breaks across missing and parti
     { value: -4, count: 5 }, { value: -2, count: 5 },
   ];
   assert.equal(annualBalancePath(values, 5, 4), 'M8.333,4L25,50M75,96L91.667,73');
+});
+
+test('the cumulative overlay skips gaps and incomplete years without resetting the observed total', () => {
+  const history = [
+    { value: -8, count: 5 }, { value: null, count: 0 },
+    { value: -250, count: 4 }, { value: 3, count: 5 },
+    { value: 0, count: 5 },
+  ];
+  assert.deepEqual(cumulativeHistory(history, 5), [
+    { value: -8, skipped: 0 }, { value: null, skipped: 1 },
+    { value: null, skipped: 2 }, { value: -5, skipped: 2 },
+    { value: -5, skipped: 2 },
+  ]);
 });

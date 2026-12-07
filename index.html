@@ -257,6 +257,7 @@
         </div>
         <div class="timeline-summary">
           <span data-history-value></span>
+          <button type="button" data-history-cumulative aria-pressed="true" hidden>Cumulative</button>
           <output data-map-year aria-label="Year shown in 3D"></output>
         </div>
         <div class="timeline-plot">
@@ -268,10 +269,18 @@
             <div class="timeline-band" hidden></div>
             <div class="timeline-bars"></div>
             <svg class="timeline-line" viewBox="0 0 100 100" preserveAspectRatio="none"><path vector-effect="non-scaling-stroke"></path></svg>
+            <svg class="timeline-cumulative" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <path vector-effect="non-scaling-stroke"></path>
+            </svg>
             <span class="timeline-tip" hidden></span>
             <span class="timeline-playhead"></span>
             <span class="timeline-handle" data-edge="start" hidden></span>
             <span class="timeline-handle" data-edge="end" hidden></span>
+          </div>
+          <div class="timeline-cumulative-axis" aria-hidden="true">
+            <span data-cumulative-max></span>
+            <span>Cumulative<br>m³ w.e.</span>
+            <span data-cumulative-min></span>
           </div>
         </div>
         <div class="timeline-footer">
@@ -282,7 +291,7 @@
               <p data-history-coverage></p>
               <p data-history-gaps></p>
               <p>Values above and below zero show net gains and losses. Lines break where complete observations are unavailable. Hollow marks indicate incomplete group coverage. Blank years have no usable observations. A solid dot at zero is an observed zero.</p>
-              <p>Cumulative net change adds signed annual balances, so gains offset losses. It does not measure gross melt. GLAMOS specific balances are converted using the glacier area for each year.</p>
+              <p>The cumulative line starts at zero before the first displayed year. It sums complete observed years, breaks at gaps and resumes with the observed total. Gains offset losses. It does not measure gross melt. GLAMOS specific balances are converted using the glacier area for each year.</p>
               <a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date records, release 2025</a>
             </div>
           </details>

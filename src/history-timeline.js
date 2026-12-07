@@ -4,7 +4,10 @@ import { dualVolume } from './volume-format.js';
 
 const season = year => `${year - 1}/${String(year).slice(-2)}`;
 const reading = value => dualVolume(value, { signed: true, words: true });
-const exact = value => dualVolume(value, { signed: true, exact: true });
+// The GLAMOS fixed-date area and balance fields resolve to hundredths of a cubic metre.
+const exact = value => dualVolume(Number.isFinite(value) ? Number(value.toFixed(2)) : value, {
+  signed: true, exact: true,
+});
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function annualBalancePath(history, groupSize, extent) {
@@ -12,6 +15,18 @@ export function annualBalancePath(history, groupSize, extent) {
     .defined(entry => entry.count === groupSize && entry.value !== null)
     .x((_, index) => 100 * (index + .5) / history.length)
     .y(entry => 50 - 46 * entry.value / extent)(history);
+}
+
+export function cumulativeHistory(history, groupSize) {
+  let total = 0, skipped = 0;
+  return history.map(({ value, count }) => {
+    if (count !== groupSize || value === null) {
+      skipped++;
+      return { value: null, skipped };
+    }
+    total += value;
+    return { value: total, skipped };
+  });
 }
 
 function yearSpans(years) {
@@ -29,6 +44,9 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
   const track = get('.timeline-track');
   const bars = get('.timeline-bars');
   const path = get('.timeline-line path');
+  const cumulativePath = get('.timeline-cumulative path');
+  const cumulativeToggle = get('[data-history-cumulative]');
+  const scale = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 2 });
   const tooltip = get('.timeline-tip');
   const expand = get('[data-history-expand]');
   const grip = get('.timeline-resize');
@@ -46,7 +64,8 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
   const sharedStart = clamp(1967, fullStart, last);
   let first = sharedStart, current = initialYear, start = first, end = last;
   let mode = 'year', selected, name = 'Five glaciers', groupSize = glacierCount;
-  let history, timer, drag, preview, focusedInput, sizing;
+  let history, cumulative, timer, drag, preview, focusedInput, sizing, emphasis;
+  let pendingYear, scrubFrame;
   const options = { signal };
 
   const position = year => (year - first + .5) / (last - first + 1) * 100;
@@ -62,6 +81,20 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
     history = netHistory(records, selected, first, last);
     const extent = Math.max(1, ...history.map(({ value, count }) => count === groupSize ? Math.abs(value) : 0));
     path.setAttribute('d', annualBalancePath(history, groupSize, extent) ?? '');
+    cumulative = cumulativeHistory(history, groupSize);
+    const values = cumulative.flatMap(entry => entry.value === null ? [] : [entry.value]);
+    const min = Math.min(0, ...values), max = Math.max(0, ...values);
+    const project = value => 96 - 92 * (value - min) / (max - min || 1);
+    const cumulativeLine = line()
+      .defined(entry => entry.value !== null)
+      .x((_, index) => index === 0 ? 0 : position(first + index - 1))
+      .y(entry => project(entry.value));
+    cumulativePath.setAttribute('d', cumulativeLine([
+      { value: cumulative[0]?.value === null ? null : 0 }, ...cumulative,
+    ]) ?? '');
+    get('[data-cumulative-max]').textContent = scale.format(max);
+    get('[data-cumulative-min]').textContent = scale.format(min);
+    emphasis = undefined;
     bars.replaceChildren(...history.map(entry => {
       const mark = document.createElement('i');
       const { count, value } = entry;
@@ -81,6 +114,16 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
     render();
   }
 
+  function expandedReading(year) {
+    const annual = at(year);
+    const running = cumulative[year - first];
+    const balance = annual?.count === groupSize ? exact(annual.value) :
+      annual?.count ? `Partial coverage · ${annual.count}/${groupSize} glaciers` : 'No observation';
+    const total = running?.value != null
+      ? exact(running.value) + (running.skipped ? ` · ${running.skipped} excluded` : '') : 'Unavailable';
+    return `${season(year)}\nAnnual · ${balance}\nCumulative · ${total}`;
+  }
+
   function render() {
     shownYear.textContent = mode === 'interval' ? `3D · ${season(current)}` : season(current);
     yearInput.value = current;
@@ -88,8 +131,9 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
     endInput.min = start;
     startInput.value = start;
     endInput.value = end;
+    const expanded = !cumulativeToggle.hidden;
     for (const [input, year] of [[yearInput, current], [startInput, start], [endInput, end]]) {
-      input.setAttribute('aria-valuetext', describeYear(year));
+      input.setAttribute('aria-valuetext', expanded ? expandedReading(year).replaceAll('\n', ' · ') : describeYear(year));
     }
     track.classList.toggle('has-preview', preview !== undefined && preview !== current);
     track.style.setProperty('--preview', `${position(preview ?? current)}%`);
@@ -99,9 +143,16 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
 
     const focusYear = focusedInput === startInput ? start : focusedInput === endInput ? end : current;
     const tipYear = preview ?? (focusedInput ? focusYear : undefined);
+    const focusMark = expanded && tipYear !== undefined ? bars.children[tipYear - first] : undefined;
+    if (focusMark !== emphasis) {
+      emphasis?.removeAttribute('data-emphasis');
+      focusMark?.setAttribute('data-emphasis', '');
+      emphasis = focusMark;
+    }
     tooltip.hidden = tipYear === undefined;
     if (tipYear !== undefined) {
-      tooltip.textContent = describeYear(tipYear);
+      const text = expanded ? expandedReading(tipYear) : describeYear(tipYear);
+      if (tooltip.textContent !== text) tooltip.textContent = text;
       track.style.setProperty('--tip-x', `${position(tipYear)}%`);
     }
 
@@ -138,8 +189,9 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
 
   function changeYear(year) {
     preview = undefined;
-    selectYear(clamp(year, first, last));
-    render();
+    const next = clamp(year, first, last);
+    if (next === current) render();
+    else selectYear(next);
   }
 
   function changeEdge(edge, year) {
@@ -185,7 +237,23 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
     else root.style.removeProperty('--history-height');
     expand.setAttribute('aria-expanded', String(expanded));
     expand.textContent = expanded ? 'Collapse' : 'Expand';
+    if (cumulativeToggle.hidden === expanded) {
+      cumulativeToggle.hidden = !expanded;
+      updateCumulative();
+      render();
+    }
   }
+
+  function updateCumulative() {
+    root.toggleAttribute('data-cumulative', !cumulativeToggle.hidden &&
+      cumulativeToggle.getAttribute('aria-pressed') === 'true');
+  }
+
+  cumulativeToggle.addEventListener('click', () => {
+    const pressed = cumulativeToggle.getAttribute('aria-pressed') === 'true';
+    cumulativeToggle.setAttribute('aria-pressed', String(!pressed));
+    updateCumulative();
+  }, options);
 
   function publishHeight() {
     const height = root.getBoundingClientRect().height;
@@ -260,6 +328,15 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
   startInput.addEventListener('input', () => changeEdge('start', +startInput.value), options);
   endInput.addEventListener('input', () => changeEdge('end', +endInput.value), options);
 
+  function finishScrub() {
+    if (scrubFrame !== undefined) cancelAnimationFrame(scrubFrame);
+    scrubFrame = undefined;
+    if (pendingYear !== undefined) changeYear(pendingYear);
+    pendingYear = undefined;
+  }
+
+  signal.addEventListener('abort', () => cancelAnimationFrame(scrubFrame), { once: true });
+
   function pointerYear(event) {
     const { left, width } = track.getBoundingClientRect();
     return clamp(first + Math.floor((event.clientX - left) / width * (last - first + 1)), first, last);
@@ -267,6 +344,7 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
   track.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     const year = pointerYear(event);
+    preview = focusedInput = undefined;
     const edge = event.target.dataset.edge || (Math.abs(year - start) <= Math.abs(year - end) ? 'start' : 'end');
     drag = { id: event.pointerId, edge, collapsed: start === end && year === start };
     track.setPointerCapture(event.pointerId);
@@ -282,8 +360,10 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
   track.addEventListener('pointermove', event => {
     const year = pointerYear(event);
     if (drag?.id === event.pointerId) {
-      if (mode === 'year') changeYear(year);
-      else {
+      if (mode === 'year') {
+        pendingYear = year;
+        scrubFrame ??= requestAnimationFrame(finishScrub);
+      } else {
         if (drag.collapsed && year !== start) {
           drag.edge = year < start ? 'start' : 'end';
           drag.collapsed = false;
@@ -303,7 +383,12 @@ export function mountHistoryTimeline(root, records, glacierCount, initialYear, s
     stop();
     changeYear(current + Math.sign(event.deltaX));
   }, { signal, passive: false });
-  track.addEventListener('lostpointercapture', () => { drag = undefined; }, options);
+  track.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId || mode !== 'year') return;
+    pendingYear = pointerYear(event);
+    finishScrub();
+  }, options);
+  track.addEventListener('lostpointercapture', () => { drag = undefined; finishScrub(); }, options);
   get('[data-restart]').addEventListener('click', () => { stop(); changeYear(first); }, options);
   play.addEventListener('click', () => {
     if (timer) return stop();

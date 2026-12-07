@@ -190,3 +190,53 @@
   .timeline-actions {grid-area:2 / 2 / 3 / 4}
   .timeline-tip:not([hidden]) {bottom:calc(100% + 76px)}
 }
+
+.timeline-cumulative,.timeline-cumulative-axis {display:none}
+.map-time[data-cumulative] .timeline-plot {grid-template-columns:12px minmax(0,1fr) 59px}
+.map-time[data-cumulative] .timeline-cumulative {
+  display:block;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  fill:none;
+  stroke:#c1d7fd;
+  stroke-width:1.9px;
+  pointer-events:none;
+  animation:draw-cumulative 540ms cubic-bezier(.22,.72,.32,1) both;
+}
+@keyframes draw-cumulative {
+  from {clip-path:inset(0 100% 0 0);opacity:.45}
+  to {clip-path:inset(0);opacity:1}
+}
+.map-time[data-cumulative] .timeline-cumulative-axis {
+  display:flex;
+  align-self:stretch;
+  flex-direction:column;
+  justify-content:space-between;
+  padding-inline-start:6px;
+  border-inline-start:1px solid var(--rule);
+  color:#c1d7fd;
+  font:.61rem/1.1 var(--mono);
+}
+#glacier-map .timeline-summary [data-history-cumulative]:not([hidden]) {
+  margin-inline-start:auto;
+  padding:2px 6px;
+  border-radius:3px;
+  color:var(--muted);
+  font:600 .67rem var(--sans);
+}
+#glacier-map .timeline-summary [data-history-cumulative][aria-pressed="true"] {
+  color:#c1d7fd;
+  background:var(--frost);
+}
+.timeline-bars [data-emphasis] {background:#8eb6e720}
+.timeline-bars [data-emphasis]::before {filter:brightness(1.45)}
+.map-time:has([data-history-expand][aria-expanded="true"]) .timeline-tip {
+  white-space:pre-line;
+  max-width:min(300px,100%);
+  box-shadow:0 4px 18px #0007;
+}
+@media (prefers-reduced-motion:reduce) {
+  .map-time[data-cumulative] .timeline-cumulative {animation:none}
+}
