@@ -3,12 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Glacier Atlas — Water in ice</title>
+    <title>Glacier Explorer — Water in ice</title>
+    <meta name="application-name" content="Glacier Explorer">
+    <meta name="description" content="Explore Swiss glaciers, historical mass balance and public water use.">
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
     <header class="atlas-bar">
-      <a class="atlas-name" href="#opening"><span class="atlas-symbol" aria-hidden="true">◈</span> Glacier Atlas</a>
+      <a class="atlas-name" href="#opening"><span class="atlas-symbol" aria-hidden="true">◈</span> Glacier Explorer</a>
       <a class="skip-story" href="#glacier-map" data-atlas-link>Skip narration ↗</a>
       <nav class="chapter-nav" aria-label="Narrative progress">
         <a href="#individual" aria-label="Scale of water"><span>01</span><b>Scale of water</b></a>
@@ -30,7 +32,7 @@
     </section>
     <a class="continue-story" data-atlas-link href="#aletsch"><span aria-hidden="true">↓</span> Scroll to continue</a>
     <main>
-      <h1 class="visually-hidden">Swiss glacier and water atlas</h1>
+      <h1 class="visually-hidden">Glacier Explorer</h1>
       <p id="status" role="status">Loading GLAMOS records…</p>
       <div class="opening-stop" id="opening" aria-hidden="true"></div>
 <div class="opening-stop" id="aletsch" aria-hidden="true"></div>
@@ -205,22 +207,24 @@
           </div>
         <aside data-map-legend class="season-legend"></aside>
         <div class="geographic-inspector">
-          <details class="map-selection-reading" aria-label="Selected glacier" hidden>
-            <summary data-map-focus-name></summary>
-            <p class="glacier-focus-year" data-map-focus-year></p>
-            <dl>
-              <div><dt>Winter</dt><dd data-map-winter></dd><dd class="cube-remainder" data-map-winter-cubes></dd></div>
-              <div><dt>Summer</dt><dd data-map-summer></dd><dd class="cube-remainder" data-map-summer-cubes></dd></div>
-              <div><dt>Annual net</dt><dd data-map-net></dd></div>
-              <div><dt>Area</dt><dd data-map-area></dd></div>
-              <div><dt>Modelled ice stock</dt><dd data-map-stock></dd></div>
-            </dl>
-            <p class="glacier-focus-method"><a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date estimates, release 2025</a>. Ice stock is a separate, area-based estimate.</p>
-            <div class="glacier-focus-actions">
-              <button type="button" data-glacier-overview>Back to overview</button>
-              <a href="#glacier-map" data-atlas-link data-glacier-history hidden>Explore timeline ↗</a>
-            </div>
-          </details>
+          <section class="map-selection-panel" aria-label="Selected glacier" hidden>
+            <button type="button" data-glacier-overview>← Back to overview</button>
+            <details class="map-selection-reading">
+              <summary data-map-focus-name></summary>
+              <p class="glacier-focus-year" data-map-focus-year></p>
+              <dl>
+                <div><dt>Winter</dt><dd data-map-winter></dd><dd class="cube-remainder" data-map-winter-cubes></dd></div>
+                <div><dt>Summer</dt><dd data-map-summer></dd><dd class="cube-remainder" data-map-summer-cubes></dd></div>
+                <div><dt>Annual net</dt><dd data-map-net></dd></div>
+                <div><dt>Area</dt><dd data-map-area></dd></div>
+                <div><dt>Modelled ice stock</dt><dd data-map-stock></dd></div>
+              </dl>
+              <p class="glacier-focus-method"><a href="https://doi.org/10.18750/massbalance.2025.r2025">GLAMOS fixed-date estimates, release 2025</a>. Ice stock is a separate, area-based estimate.</p>
+              <div class="glacier-focus-actions">
+                <a href="#glacier-map" data-atlas-link data-glacier-history hidden>Explore timeline ↗</a>
+              </div>
+            </details>
+          </section>
           <details class="map-details">
             <summary>Measurements<span class="map-source-summary"> &amp; sources</span></summary>
             <div class="map-details-content">

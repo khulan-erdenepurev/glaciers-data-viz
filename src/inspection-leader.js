@@ -6,6 +6,24 @@ export function projectAnchor(point, camera, width, height) {
   return { x: (projection.x + 1) * width / 2, y: (1 - projection.y) * height / 2 };
 }
 
+export function placeInspection(anchor, size, viewport, obstacles) {
+  const { x, y } = anchor, { width, height } = size;
+  for (const gap of [14, 32, 54]) {
+    for (const [left, top] of [
+      [x + gap, y - height - 6], [x - width - gap, y - height - 6],
+      [x + gap, y + 6], [x - width - gap, y + 6],
+      [x - width / 2, y + gap], [x - width / 2, y - height - gap],
+    ]) {
+      const right = left + width, bottom = top + height;
+      if (left < viewport.left + 6 || right > viewport.right - 6 ||
+        top < viewport.top + 6 || bottom > viewport.bottom - 6) continue;
+      if (!obstacles.some(box => left < box.right + 5 && right > box.left - 5 &&
+        top < box.bottom + 5 && bottom > box.top - 5)) return { left, top };
+    }
+  }
+  return null;
+}
+
 export function connectInspection(stage, legend, container = stage.parentElement) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');

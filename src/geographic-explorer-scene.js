@@ -432,6 +432,8 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     camera.updateMatrixWorld();
 
     renderMeshes.forEach(mesh => { mesh.count = 0; });
+    const hitAnchor = inspection?.point && (inspection.component !== 'stock' || showIceStock)
+      ? projectAnchor(inspection.point, displayCamera, width, height) : null;
     let anchor;
     const tops = new Map();
     for (const bounds of envelopes.values()) bounds.makeEmpty();
@@ -525,7 +527,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
       projected.project(displayCamera);
       return { id, x: (projected.x + 1) * width / 2, y: (1 - projected.y) * height / 2, depth: projected.z };
     }), width, height, glaciersVisible, waterLabel, cityLabel);
-    drawInspection(anchor);
+    drawInspection(hitAnchor || anchor);
     return moving || side !== Number(sideActive());
   }
 
@@ -679,7 +681,7 @@ export function createGeographicExplorerScene(host, data, drawLabels, renderer, 
     picker.set(rayStart, rayEnd.sub(rayStart).normalize());
     const hit = picker.intersectObjects(renderMeshes, false).find(({ object, point }) =>
       !object.material[0].clippingPlanes || object.material[0].clippingPlanes[0].distanceToPoint(point) >= -0.000001);
-    if (hit) return { id: owners.get(hit.object)[hit.instanceId], component: hit.object.userData.component };
+    if (hit) return { id: owners.get(hit.object)[hit.instanceId], component: hit.object.userData.component, point: hit.point };
     let nearest, distance = 22;
     for (const anchor of pickAnchors) {
       const delta = Math.hypot(anchor.x - (event.clientX - rect.left), anchor.y - (event.clientY - rect.top));

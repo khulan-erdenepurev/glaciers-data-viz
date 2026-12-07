@@ -5,7 +5,16 @@ import { OrthographicCamera, Vector3 } from 'three';
 import { gridCubePose, gridMultiple } from '../src/cube-grid.js';
 import { createPileSlots, createTowerSlots } from '../src/cube-layout.js';
 import { encodeIceStock, estimateIceStock, stockModel } from '../src/ice-stock.js';
-import { projectAnchor } from '../src/inspection-leader.js';
+import { placeInspection, projectAnchor } from '../src/inspection-leader.js';
+
+test('local annotations choose a visible position clear of the panel', () => {
+  const viewport = { left: 0, top: 0, right: 400, bottom: 300 };
+  const card = { width: 100, height: 45 };
+  const anchor = { x: 210, y: 115 };
+  assert.deepEqual(placeInspection(anchor, card, viewport, [{ left: 224, top: 55, right: 400, bottom: 250 }]),
+    { left: 96, top: 64 });
+  assert.equal(placeInspection(anchor, card, viewport, [viewport]), null);
+});
 import { defaultExplorerArrangement, mapSeasons } from '../src/geographic-explorer-data.js';
 import { waterEquivalentCubeUnit } from '../src/measurement-scale.js';
 

@@ -2,10 +2,10 @@ import { zurichEstimateBasis } from './annual-water.js';
 import { mountHistoryTimeline } from './history-timeline.js';
 import { swissDrinkingWater } from './atlas-story-data.js';
 import { measureCubes } from './cube-layout.js';
-import { connectInspection } from './inspection-leader.js';
+import { connectInspection, placeInspection } from './inspection-leader.js';
 import { dualVolume, renderVolume } from './volume-format.js';
 import { bindFormationToggle, bindIceStockToggle } from './formation-mode.js';
-import { bindComponentLegend, mountSeasonLegend } from './season-legend.js';
+import { bindComponentLegend, componentLabels, mountSeasonLegend } from './season-legend.js';
 import { defaultExplorerArrangement, defaultMapYear, createGeographicExplorerData, lv95ToScene, mapVolumePerCube, zurichReference } from './geographic-explorer-data.js';
 import { createGeographicExplorerScene } from './geographic-explorer-scene.js';
 import geography from '../data/processed/swiss-glacier-map.json';
@@ -70,9 +70,18 @@ export function mountGeographicExplorer(root, observations, story, formationMode
   const swissLabel = waterReference('Swiss public production · 2024', swissDrinkingWater.volumeM3);
   const zurichLabel = waterReference('Zürich · municipal estimate', cityVolume);
   const leaders = overlay.querySelector('svg');
+  const annotation = document.createElement('div');
+  annotation.className = 'glacier-component-note';
+  annotation.hidden = true;
+  annotation.setAttribute('aria-hidden', 'true');
+  const annotationTitle = document.createElement('strong');
+  const annotationValue = document.createElement('span');
+  annotation.append(annotationTitle, annotationValue);
+  stage.append(annotation);
   const selector = get('#map-glacier');
   const reset = get('[data-map-reset]');
-  const inspector = get('.map-selection-reading');
+  const inspector = get('.map-selection-panel');
+  const inspectorDetails = inspector.querySelector('details');
   const inspectorHome = inspector.parentElement;
   const historyLink = inspector.querySelector('[data-glacier-history]');
   const details = get('.map-details');
@@ -285,7 +294,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     for (const [key, { label }] of labels) label.setAttribute('aria-pressed', String(key === storySelection));
     scene?.focus(storySelection);
     renderReadings();
-    if (storySelection) inspector.open = true;
+    if (storySelection) inspectorDetails.open = true;
   }
 
   inspector.querySelector('[data-glacier-overview]').addEventListener('click', () => chooseGlacier(null), { signal });
@@ -298,10 +307,48 @@ export function mountGeographicExplorer(root, observations, story, formationMode
 
   function updateInspection() {
     const part = hovered || pinned;
+    if (!hovered) annotation.hidden = true;
     const item = formations.find(formation => formation.id === part?.id);
     const encoding = part?.component === 'stock' ? item?.stock : item?.seasons.find(s => s.season === part?.component);
-    activeButton = renderInspection(part?.component, item?.name, encoding);
+    if (!hovered) activeButton = renderInspection(part?.component, item?.name, encoding);
+    if (hovered && encoding) {
+      annotation.dataset.component = hovered.component;
+      annotationTitle.textContent = componentLabels[hovered.component];
+      annotationValue.textContent = dualVolume(encoding.volume,
+        { signed: hovered.component !== 'stock', words: true });
+    } else annotation.hidden = true;
     scene?.inspect(part);
+  }
+  function showAnnotation(anchor) {
+    if (!anchor || !hovered) {
+      annotation.hidden = true;
+      return;
+    }
+    const sceneRect = stage.getBoundingClientRect();
+    const toLocal = ({ left, top, right, bottom }) => ({
+      left: left - sceneRect.left, top: top - sceneRect.top,
+      right: right - sceneRect.left, bottom: bottom - sceneRect.top,
+    });
+    const panels = [inspector, inWorkspaceLegend(),
+      narrativeChapter === 'comparison' ? document.querySelector('#story .chapter-header') : explorerHeader,
+      narrativeChapter === 'comparison' ? document.querySelector('#story .story-scene-tools') : get('.map-time')];
+    const obstacles = [...panels, ...Array.from(labels.values(), ({ label }) => label)]
+      .filter(node => node && !node.hidden && node.getClientRects().length)
+      .map(node => toLocal(node.getBoundingClientRect()));
+    annotation.hidden = false;
+    const placement = placeInspection(anchor, { width: annotation.offsetWidth, height: annotation.offsetHeight },
+      toLocal({ left: Math.max(0, sceneRect.left), top: Math.max(0, sceneRect.top),
+        right: Math.min(innerWidth, sceneRect.right), bottom: Math.min(innerHeight, sceneRect.bottom) }), obstacles);
+    annotation.hidden = !placement;
+    if (placement) annotation.style.transform = `translate(${placement.left}px, ${placement.top}px)`;
+  }
+
+  function hoverComponent(hit) {
+    const selection = narrativeChapter === 'comparison' ? storySelection : state.selected;
+    const next = hit?.id === selection && hit?.component ? hit : null;
+    if (!next && !hovered) return;
+    hovered = next;
+    updateInspection();
   }
   bindFormationToggle(root, formationMode, mode => scene?.setFormation(mode), signal);
   for (const area of [root, document.querySelector('#story-controls')]) {
@@ -320,7 +367,7 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     selector.value = id || '';
     if (pinned && state.selected) pinned.id = state.selected;
     scene?.focus(state.selected);
-    if (state.selected) inspector.open = true;
+    if (state.selected) inspectorDetails.open = true;
     timeline.selectGlacier(state.selected, formations.find(item => item.id === state.selected)?.name);
     renderReadings();
   }
@@ -337,9 +384,9 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     if (narrativeChapter === 'comparison') chooseGlacier(null);
   }, { signal });
   compactViewport.addEventListener('change', event => {
-    if (state.selected) inspector.open = !event.matches;
+    if (state.selected) inspectorDetails.open = !event.matches;
   }, { signal });
-  for (const [panel, neighbour] of [[inspector, details], [details, inspector]]) {
+  for (const [panel, neighbour] of [[inspectorDetails, details], [details, inspectorDetails]]) {
     panel.addEventListener('toggle', () => {
       if (panel.open) neighbour.open = false;
     }, { signal });
@@ -391,8 +438,9 @@ export function mountGeographicExplorer(root, observations, story, formationMode
     try {
       if (!story.renderer) throw new Error('WebGL renderer unavailable');
       scene = createGeographicExplorerScene(stage, data, drawLabels, story.renderer, anchor => {
-        if (narrativeChapter === 'glacier-map') leader(anchor, activeButton);
-        else storyLeader(anchor, activeButton);
+        showAnnotation(anchor);
+        if (narrativeChapter === 'glacier-map') leader(hovered ? null : anchor, activeButton);
+        else storyLeader(hovered ? null : anchor, activeButton);
       }, story.camera);
       scene.setTimelineHeight(timeline.height());
       scene.setWorkspaceTop(headerBottom);
@@ -412,18 +460,20 @@ export function mountGeographicExplorer(root, observations, story, formationMode
           down = null;
           scene.resolveStoryFocus();
         }
-        if (event.buttons && hoverGlacier) highlightGlacier(null);
+        if (event.buttons && hoverGlacier) { highlightGlacier(null); hoverComponent(null); }
         if (event.buttons || event.pointerType !== 'mouse' || !stage.contains(canvas) || event.timeStamp - lastProbe < 90) return;
         lastProbe = event.timeStamp;
         const hit = scene.pick(event);
         highlightGlacier(hit?.id ?? null);
+        hoverComponent(hit);
         canvas.style.cursor = hit ? 'pointer' : '';
       }, { signal });
       canvas.addEventListener('pointerleave', () => {
         canvas.style.cursor = '';
         highlightGlacier(null);
+        hoverComponent(null);
       }, { signal });
-      canvas.addEventListener('pointercancel', () => { down = null; highlightGlacier(null); }, { signal });
+      canvas.addEventListener('pointercancel', () => { down = null; highlightGlacier(null); hoverComponent(null); }, { signal });
       canvas.addEventListener('click', event => {
         const tap = event.pointerType === 'touch' && event.detail > 0;
         if (!tap && (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 5)) return;
